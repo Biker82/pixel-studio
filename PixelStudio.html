@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-  <title>PixelStudio v2.1</title>
+  <title>PixelStudio v2.2</title>
   <style>
     /* ==========================================================================
        1. CSS VARIABLES & THEMING (LIGHT / DARK)
@@ -591,6 +591,57 @@
       font-size: 13px;
     }
 
+    /* PDF page picker */
+    #pdfPagesCard { max-width: 640px; }
+    .pdf-page-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .pdf-page-row .form-input { width: 90px; }
+    .pdf-page-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(110px, 1fr));
+      gap: 10px;
+      max-height: 52vh;
+      overflow-y: auto;
+      padding: 2px;
+    }
+    .pdf-thumb {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 6px;
+      padding: 8px;
+      border: 2px solid var(--border-color);
+      border-radius: 10px;
+      background-color: var(--bg-toolbar-btn);
+      color: var(--text-main);
+      font: inherit;
+      font-size: 12px;
+      cursor: pointer;
+    }
+    .pdf-thumb:hover { border-color: var(--primary-hover); }
+    .pdf-thumb.selected {
+      border-color: var(--primary);
+      background-color: var(--primary-light);
+      color: var(--primary);
+      font-weight: 700;
+    }
+    .pdf-thumb-page {
+      width: 100%;
+      background-color: #ffffff;
+      box-shadow: var(--shadow-sm);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .pdf-thumb-page canvas {
+      width: 100%;
+      height: auto;
+      display: block;
+    }
+
     .modal-footer {
       padding: 12px 16px;
       border-top: 1px solid var(--border-color);
@@ -857,7 +908,7 @@
       </svg>
       <div class="brand-title">
         PixelStudio
-        <span class="version-badge">v2.1</span>
+        <span class="version-badge">v2.2</span>
       </div>
     </div>
 
@@ -948,7 +999,7 @@
           Dokumentenscanner
         </button>
       </div>
-      <div style="font-size: 11px; color: var(--text-muted);">Unterstützte Formate: JPG, JPEG, PNG, GIF, BMP, PDF (1. Seite)</div>
+      <div style="font-size: 11px; color: var(--text-muted);">Unterstützte Formate: JPG, JPEG, PNG, GIF, BMP, PDF</div>
     </div>
 
     <!-- Canvas Container -->
@@ -1129,6 +1180,29 @@
       </div>
       <div class="modal-footer">
         <button class="btn btn-secondary" data-close="modalClipboard">Schließen</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 4b. PDF Page Picker Modal -->
+  <div class="modal-overlay" id="modalPdfPages">
+    <div class="modal-card" id="pdfPagesCard">
+      <div class="modal-header">
+        <div class="modal-title">PDF-Seite auswählen</div>
+        <button class="modal-close" id="btnClosePdfPages">&times;</button>
+      </div>
+      <div class="modal-body">
+        <div style="font-size:12.5px; color:var(--text-muted);" id="pdfPagesInfo"></div>
+        <div class="pdf-page-row">
+          <label class="form-label" for="pdfPageInput" style="margin:0;">Seite</label>
+          <input type="number" class="form-input" id="pdfPageInput" min="1" value="1">
+          <span id="pdfPageCount" style="color:var(--text-muted);"></span>
+        </div>
+        <div class="pdf-page-grid" id="pdfPageGrid"></div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-secondary" id="btnCancelPdfPages">Abbrechen</button>
+        <button class="btn btn-primary" id="btnImportPdfPage">Seite importieren</button>
       </div>
     </div>
   </div>
@@ -1915,6 +1989,7 @@
     async function importPdfFile(file) {
       if (pdfImportBusy) return;
       pdfImportBusy = true;
+      closePdfPagePicker();
       showToast('PDF wird geladen …');
 
       let pdfjsLib;
@@ -1928,44 +2003,209 @@
       }
 
       let loadingTask = null;
+      let keepOpen = false;
       try {
         const data = new Uint8Array(await file.arrayBuffer());
         loadingTask = pdfjsLib.getDocument({ data });
         const pdf = await loadingTask.promise;
-        const page = await pdf.getPage(1);
-
-        // PDF units are points (72 per inch): render at the document DPI so that
-        // the page keeps its real size in cm/mm, within a safe canvas size.
-        const base = page.getViewport({ scale: 1 });
-        const scale = Math.min(
-          state.dpi / 72,
-          PDF_MAX_SIDE / Math.max(base.width, base.height),
-          Math.sqrt(PDF_MAX_PIXELS / (base.width * base.height))
-        );
-        const viewport = page.getViewport({ scale });
-
-        const canvas = document.createElement('canvas');
-        canvas.width = Math.max(1, Math.floor(viewport.width));
-        canvas.height = Math.max(1, Math.floor(viewport.height));
-        // Rendering with { canvas } uses an opaque context with a white page background
-        await page.render({ canvas, viewport }).promise;
-
-        loadImageFromCanvas(canvas);
-        showToast(pdf.numPages > 1
-          ? `PDF importiert (Seite 1 von ${pdf.numPages})`
-          : 'PDF importiert');
+        if (pdf.numPages > 1) {
+          // Let the user choose the page; the picker owns the document from now on
+          openPdfPagePicker(loadingTask, pdf);
+          keepOpen = true;
+        } else {
+          await importPdfPage(pdf, 1);
+          showToast('PDF importiert');
+        }
       } catch (err) {
         console.error(err);
-        if (err && err.name === 'PasswordException') {
-          showToast('PDF ist passwortgeschützt und kann nicht geöffnet werden');
-        } else {
-          showToast('PDF konnte nicht gelesen werden');
-        }
+        showPdfError(err);
       } finally {
         pdfImportBusy = false;
-        if (loadingTask) loadingTask.destroy().catch(() => {});
+        if (loadingTask && !keepOpen) loadingTask.destroy().catch(() => {});
       }
     }
+
+    function showPdfError(err) {
+      if (err && err.name === 'PasswordException') {
+        showToast('PDF ist passwortgeschützt und kann nicht geöffnet werden');
+      } else {
+        showToast('PDF konnte nicht gelesen werden');
+      }
+    }
+
+    // Renders one page at the document DPI and opens it as the image
+    async function importPdfPage(pdf, pageNumber) {
+      const page = await pdf.getPage(pageNumber);
+
+      // PDF units are points (72 per inch): render at the document DPI so that
+      // the page keeps its real size in cm/mm, within a safe canvas size.
+      const base = page.getViewport({ scale: 1 });
+      const scale = Math.min(
+        state.dpi / 72,
+        PDF_MAX_SIDE / Math.max(base.width, base.height),
+        Math.sqrt(PDF_MAX_PIXELS / (base.width * base.height))
+      );
+      const viewport = page.getViewport({ scale });
+
+      const canvas = document.createElement('canvas');
+      canvas.width = Math.max(1, Math.floor(viewport.width));
+      canvas.height = Math.max(1, Math.floor(viewport.height));
+      // Rendering with { canvas } uses an opaque context with a white page background
+      await page.render({ canvas, viewport }).promise;
+
+      loadImageFromCanvas(canvas);
+    }
+
+    /* ---------- Page picker for multi-page PDFs ---------- */
+    const pdfPick = {
+      modal: document.getElementById('modalPdfPages'),
+      info: document.getElementById('pdfPagesInfo'),
+      input: document.getElementById('pdfPageInput'),
+      count: document.getElementById('pdfPageCount'),
+      grid: document.getElementById('pdfPageGrid'),
+      btnImport: document.getElementById('btnImportPdfPage'),
+      loadingTask: null,
+      pdf: null,
+      selected: 1,
+      observer: null,
+      thumbQueue: [],
+      thumbRunning: false,
+      importing: false
+    };
+    const PDF_THUMB_WIDTH = 220; // px, rendered width (shown at about half size)
+
+    function openPdfPagePicker(loadingTask, pdf) {
+      pdfPick.loadingTask = loadingTask;
+      pdfPick.pdf = pdf;
+      pdfPick.thumbQueue = [];
+      pdfPick.importing = false;
+      pdfPick.btnImport.disabled = false;
+
+      const n = pdf.numPages;
+      pdfPick.info.textContent = `Die PDF hat ${n} Seiten. Wähle die Seite, die importiert werden soll.`;
+      pdfPick.count.textContent = `von ${n}`;
+      pdfPick.input.max = n;
+      pdfPick.grid.innerHTML = '';
+
+      // Thumbnails are rendered only when they scroll into view
+      pdfPick.observer = new IntersectionObserver((entries) => {
+        for (const entry of entries) {
+          if (!entry.isIntersecting) continue;
+          pdfPick.observer.unobserve(entry.target);
+          queuePdfThumb(Number(entry.target.dataset.page), entry.target);
+        }
+      }, { root: pdfPick.grid, rootMargin: '200px' });
+
+      for (let i = 1; i <= n; i++) {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'pdf-thumb';
+        btn.dataset.page = i;
+        btn.title = `Seite ${i}`;
+        const box = document.createElement('div');
+        box.className = 'pdf-thumb-page';
+        box.style.aspectRatio = '1 / 1.414';
+        const label = document.createElement('span');
+        label.textContent = `Seite ${i}`;
+        btn.append(box, label);
+        btn.addEventListener('click', () => selectPdfPage(i, false));
+        btn.addEventListener('dblclick', () => { selectPdfPage(i, false); importSelectedPdfPage(); });
+        pdfPick.grid.appendChild(btn);
+        pdfPick.observer.observe(btn);
+      }
+
+      selectPdfPage(1, true);
+      openModal(pdfPick.modal);
+      pdfPick.btnImport.focus();
+    }
+
+    function selectPdfPage(n, scrollIntoView) {
+      const total = pdfPick.pdf ? pdfPick.pdf.numPages : 1;
+      n = Math.min(Math.max(1, Math.round(n) || 1), total);
+      pdfPick.selected = n;
+      pdfPick.input.value = n;
+      pdfPick.grid.querySelectorAll('.pdf-thumb').forEach(b => {
+        b.classList.toggle('selected', Number(b.dataset.page) === n);
+      });
+      if (scrollIntoView) {
+        const btn = pdfPick.grid.querySelector(`.pdf-thumb[data-page="${n}"]`);
+        if (btn) btn.scrollIntoView({ block: 'nearest' });
+      }
+    }
+
+    function queuePdfThumb(pageNumber, btn) {
+      pdfPick.thumbQueue.push({ pageNumber, btn });
+      runPdfThumbQueue();
+    }
+
+    async function runPdfThumbQueue() {
+      if (pdfPick.thumbRunning) return;
+      pdfPick.thumbRunning = true;
+      const pdf = pdfPick.pdf;
+      while (pdfPick.thumbQueue.length && pdfPick.pdf === pdf) {
+        const { pageNumber, btn } = pdfPick.thumbQueue.shift();
+        try {
+          const page = await pdf.getPage(pageNumber);
+          const base = page.getViewport({ scale: 1 });
+          const viewport = page.getViewport({ scale: PDF_THUMB_WIDTH / base.width });
+          const canvas = document.createElement('canvas');
+          canvas.width = Math.max(1, Math.floor(viewport.width));
+          canvas.height = Math.max(1, Math.floor(viewport.height));
+          await page.render({ canvas, viewport }).promise;
+          if (pdfPick.pdf !== pdf) break;
+          const box = btn.querySelector('.pdf-thumb-page');
+          box.style.aspectRatio = `${canvas.width} / ${canvas.height}`;
+          box.replaceChildren(canvas);
+        } catch (err) {
+          if (pdfPick.pdf !== pdf) break;
+          console.warn('PDF thumbnail failed', err);
+        }
+      }
+      pdfPick.thumbRunning = false;
+      // A new PDF may have been opened meanwhile
+      if (pdfPick.thumbQueue.length && pdfPick.pdf) runPdfThumbQueue();
+    }
+
+    async function importSelectedPdfPage() {
+      if (!pdfPick.pdf || pdfPick.importing) return;
+      selectPdfPage(Number(pdfPick.input.value), false);
+      const pdf = pdfPick.pdf;
+      const n = pdfPick.selected;
+      pdfPick.importing = true;
+      pdfPick.btnImport.disabled = true;
+      showToast(`Seite ${n} wird importiert …`);
+      try {
+        await importPdfPage(pdf, n);
+        showToast(`PDF importiert (Seite ${n} von ${pdf.numPages})`);
+      } catch (err) {
+        console.error(err);
+        showPdfError(err);
+      }
+      closePdfPagePicker();
+    }
+
+    function closePdfPagePicker() {
+      closeModal(pdfPick.modal);
+      if (pdfPick.observer) pdfPick.observer.disconnect();
+      pdfPick.observer = null;
+      pdfPick.thumbQueue = [];
+      pdfPick.grid.innerHTML = '';
+      if (pdfPick.loadingTask) pdfPick.loadingTask.destroy().catch(() => {});
+      pdfPick.loadingTask = null;
+      pdfPick.pdf = null;
+      pdfPick.importing = false;
+    }
+
+    pdfPick.btnImport.addEventListener('click', importSelectedPdfPage);
+    document.getElementById('btnCancelPdfPages').addEventListener('click', closePdfPagePicker);
+    document.getElementById('btnClosePdfPages').addEventListener('click', closePdfPagePicker);
+    pdfPick.input.addEventListener('change', () => selectPdfPage(Number(pdfPick.input.value), true));
+    pdfPick.input.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') { e.preventDefault(); importSelectedPdfPage(); }
+    });
+    pdfPick.modal.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') closePdfPagePicker();
+    });
 
     // Drag & Drop
     el.stage.addEventListener('dragover', (e) => {
