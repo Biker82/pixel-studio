@@ -862,7 +862,7 @@
     </div>
 
     <div class="toolbar-container" id="toolbar">
-      <button class="tb-btn" id="tbOpen" title="Bild öffnen">
+      <button class="tb-btn" id="tbOpen" title="Bild oder PDF öffnen">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"></path></svg>
         Öffnen
       </button>
@@ -925,7 +925,7 @@
   </header>
 
   <!-- Hidden File Input -->
-  <input type="file" id="fileInput" accept="image/jpeg,image/png,image/gif,image/bmp" style="display:none;">
+  <input type="file" id="fileInput" accept="image/jpeg,image/png,image/gif,image/bmp,application/pdf,.pdf" style="display:none;">
 
   <!-- ==========================================================================
        MAIN WORKSPACE STAGE
@@ -948,7 +948,7 @@
           Dokumentenscanner
         </button>
       </div>
-      <div style="font-size: 11px; color: var(--text-muted);">Unterstützte Formate: JPG, JPEG, PNG, GIF, BMP</div>
+      <div style="font-size: 11px; color: var(--text-muted);">Unterstützte Formate: JPG, JPEG, PNG, GIF, BMP, PDF (1. Seite)</div>
     </div>
 
     <!-- Canvas Container -->
@@ -1860,11 +1860,112 @@
     el.fileInput.addEventListener('change', (e) => {
       if (e.target.files && e.target.files[0]) {
         const file = e.target.files[0];
-        const reader = new FileReader();
-        reader.onload = (evt) => loadImage(evt.target.result);
-        reader.readAsDataURL(file);
+        if (isPdfFile(file)) {
+          importPdfFile(file);
+        } else {
+          const reader = new FileReader();
+          reader.onload = (evt) => loadImage(evt.target.result);
+          reader.readAsDataURL(file);
+        }
       }
+      // Reset so that the same file can be opened again
+      e.target.value = '';
     });
+
+    /* ==========================================================================
+       PDF IMPORT (FIRST PAGE, RENDERED AS IMAGE)
+       pdf.js is loaded on demand from a CDN the first time a PDF is opened,
+       so the rest of the app keeps working offline without any dependency.
+       ========================================================================== */
+    const PDFJS_VERSION = '6.5.438';
+    const PDFJS_CDN_BASES = [
+      `https://cdn.jsdelivr.net/npm/pdfjs-dist@${PDFJS_VERSION}/legacy/build/`,
+      `https://unpkg.com/pdfjs-dist@${PDFJS_VERSION}/legacy/build/`
+    ];
+    const PDF_MAX_SIDE = 8000;        // px, longest side of the rendered page
+    const PDF_MAX_PIXELS = 40000000;  // px, total pixel budget of the rendered page
+    let pdfjsLibPromise = null;
+    let pdfImportBusy = false;
+
+    function loadPdfJs() {
+      if (!pdfjsLibPromise) {
+        pdfjsLibPromise = (async () => {
+          let lastError = null;
+          for (const base of PDFJS_CDN_BASES) {
+            try {
+              const lib = await import(base + 'pdf.min.mjs');
+              lib.GlobalWorkerOptions.workerSrc = base + 'pdf.worker.min.mjs';
+              return lib;
+            } catch (err) {
+              lastError = err;
+            }
+          }
+          throw lastError || new Error('pdf.js could not be loaded');
+        })();
+        // Allow a retry later (e.g. after the connection is back)
+        pdfjsLibPromise.catch(() => { pdfjsLibPromise = null; });
+      }
+      return pdfjsLibPromise;
+    }
+
+    function isPdfFile(file) {
+      return !!file && (file.type === 'application/pdf' || /\.pdf$/i.test(file.name || ''));
+    }
+
+    async function importPdfFile(file) {
+      if (pdfImportBusy) return;
+      pdfImportBusy = true;
+      showToast('PDF wird geladen …');
+
+      let pdfjsLib;
+      try {
+        pdfjsLib = await loadPdfJs();
+      } catch (err) {
+        console.error(err);
+        showToast('PDF-Modul konnte nicht geladen werden (Internetverbindung nötig)');
+        pdfImportBusy = false;
+        return;
+      }
+
+      let loadingTask = null;
+      try {
+        const data = new Uint8Array(await file.arrayBuffer());
+        loadingTask = pdfjsLib.getDocument({ data });
+        const pdf = await loadingTask.promise;
+        const page = await pdf.getPage(1);
+
+        // PDF units are points (72 per inch): render at the document DPI so that
+        // the page keeps its real size in cm/mm, within a safe canvas size.
+        const base = page.getViewport({ scale: 1 });
+        const scale = Math.min(
+          state.dpi / 72,
+          PDF_MAX_SIDE / Math.max(base.width, base.height),
+          Math.sqrt(PDF_MAX_PIXELS / (base.width * base.height))
+        );
+        const viewport = page.getViewport({ scale });
+
+        const canvas = document.createElement('canvas');
+        canvas.width = Math.max(1, Math.floor(viewport.width));
+        canvas.height = Math.max(1, Math.floor(viewport.height));
+        // Rendering with { canvas } uses an opaque context with a white page background
+        await page.render({ canvas, viewport }).promise;
+
+        loadImageFromCanvas(canvas);
+        showToast(pdf.numPages > 1
+          ? `PDF importiert (Seite 1 von ${pdf.numPages})`
+          : 'PDF importiert');
+      } catch (err) {
+        console.error(err);
+        if (err && err.name === 'PasswordException') {
+          showToast('PDF ist passwortgeschützt und kann nicht geöffnet werden');
+        } else {
+          showToast('PDF konnte nicht gelesen werden');
+        }
+      } finally {
+        pdfImportBusy = false;
+        if (loadingTask) loadingTask.destroy().catch(() => {});
+      }
+    }
 
     // Drag & Drop
     el.stage.addEventListener('dragover', (e) => {
@@ -1877,7 +1978,9 @@
       el.welcomeCard.classList.remove('drag-over');
       if (e.dataTransfer.files && e.dataTransfer.files[0]) {
         const file = e.dataTransfer.files[0];
-        if (file.type.startsWith('image/')) {
+        if (isPdfFile(file)) {
+          importPdfFile(file);
+        } else if (file.type.startsWith('image/')) {
           const reader = new FileReader();
           reader.onload = (evt) => loadImage(evt.target.result);
           reader.readAsDataURL(file);
