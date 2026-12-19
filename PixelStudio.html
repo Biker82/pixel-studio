@@ -1,0 +1,3193 @@
+<!DOCTYPE html>
+<html lang="de" data-theme="light">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>PixelStudio v2.0</title>
+  <style>
+    /* ==========================================================================
+       1. CSS VARIABLES & THEMING (LIGHT / DARK)
+       ========================================================================== */
+    :root[data-theme="light"] {
+      --bg-app: #f8fafc;
+      --bg-header: #ffffff;
+      --bg-card: #ffffff;
+      --bg-modal: #ffffff;
+      --bg-toolbar-btn: #f1f5f9;
+      --bg-toolbar-btn-hover: #e2e8f0;
+      --bg-toolbar-btn-active: #e2e8f0;
+      --text-main: #0f172a;
+      --text-muted: #64748b;
+      --border-color: #e2e8f0;
+      --primary: #2563eb;
+      --primary-hover: #1d4ed8;
+      --primary-light: #eff6ff;
+      --accent-cyan: #00e5ff;
+      --danger: #ef4444;
+      --shadow-sm: 0 1px 2px 0 rgba(0, 0, 0, 0.05);
+      --shadow-md: 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06);
+      --shadow-lg: 0 10px 15px -3px rgba(0, 0, 0, 0.1), 0 4px 6px -2px rgba(0, 0, 0, 0.05);
+      --checker-1: #ffffff;
+      --checker-2: #cbd5e1;
+    }
+
+    :root[data-theme="dark"] {
+      --bg-app: #090d16;
+      --bg-header: #111827;
+      --bg-card: #1f2937;
+      --bg-modal: #1f2937;
+      --bg-toolbar-btn: #374151;
+      --bg-toolbar-btn-hover: #4b5563;
+      --bg-toolbar-btn-active: #4b5563;
+      --text-main: #f9fafb;
+      --text-muted: #9ca3af;
+      --border-color: #374151;
+      --primary: #3b82f6;
+      --primary-hover: #2563eb;
+      --primary-light: #1e293b;
+      --accent-cyan: #00e5ff;
+      --danger: #ef4444;
+      --shadow-sm: 0 1px 2px 0 rgba(0, 0, 0, 0.5);
+      --shadow-md: 0 4px 6px -1px rgba(0, 0, 0, 0.4);
+      --shadow-lg: 0 10px 15px -3px rgba(0, 0, 0, 0.5);
+      --checker-1: #1e293b;
+      --checker-2: #0f172a;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      -webkit-tap-highlight-color: transparent;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    }
+
+    html, body {
+      width: 100vw;
+      height: 100dvh;
+      overflow: hidden;
+      background-color: var(--bg-app);
+      color: var(--text-main);
+    }
+
+    body {
+      display: flex;
+      flex-direction: column;
+    }
+
+    /* ==========================================================================
+       2. COMPACT HEADER BAR (v2.0 DESIGN)
+       ========================================================================== */
+    header {
+      height: 44px;
+      background-color: var(--bg-header);
+      border-bottom: 1px solid var(--border-color);
+      display: flex;
+      align-items: center;
+      padding: 0 8px;
+      gap: 8px;
+      z-index: 100;
+      flex-shrink: 0;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      width: 110px;
+      flex-shrink: 0;
+      user-select: none;
+    }
+
+    .brand svg {
+      width: 20px;
+      height: 20px;
+      color: var(--primary);
+    }
+
+    .brand-title {
+      font-weight: 700;
+      font-size: 13px;
+      line-height: 1;
+      color: var(--text-main);
+      display: flex;
+      align-items: center;
+      gap: 4px;
+    }
+
+    .version-badge {
+      font-size: 9.5px;
+      font-weight: 600;
+      background-color: var(--primary-light);
+      color: var(--primary);
+      padding: 1px 4px;
+      border-radius: 4px;
+      border: 1px solid rgba(37, 99, 235, 0.2);
+    }
+
+    .toolbar-container {
+      flex: 1;
+      min-width: 0;
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      overflow-x: auto;
+      -webkit-overflow-scrolling: touch;
+      scrollbar-width: thin;
+      padding: 2px 0;
+    }
+
+    .toolbar-container::-webkit-scrollbar {
+      height: 4px;
+    }
+
+    .toolbar-container::-webkit-scrollbar-thumb {
+      background: var(--border-color);
+      border-radius: 2px;
+    }
+
+    .tb-btn {
+      height: 28px;
+      padding: 0 7px;
+      font-size: 11.5px;
+      font-weight: 500;
+      background-color: var(--bg-toolbar-btn);
+      color: var(--text-main);
+      border: 1px solid transparent;
+      border-radius: 6px;
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: background-color 0.15s, border-color 0.15s;
+      user-select: none;
+    }
+
+    .tb-btn:hover {
+      background-color: var(--bg-toolbar-btn-hover);
+    }
+
+    .tb-btn:active, .tb-btn.active {
+      background-color: var(--primary-light);
+      border-color: var(--primary);
+      color: var(--primary);
+    }
+
+    .tb-btn:disabled {
+      opacity: 0.4;
+      cursor: not-allowed;
+    }
+
+    .tb-btn svg {
+      width: 14px;
+      height: 14px;
+      flex-shrink: 0;
+    }
+
+    .v-divider {
+      width: 1px;
+      height: 18px;
+      background-color: var(--border-color);
+      margin: 0 2px;
+      flex-shrink: 0;
+    }
+
+    .theme-toggle-btn {
+      width: 30px;
+      height: 30px;
+      border-radius: 6px;
+      background-color: var(--bg-toolbar-btn);
+      border: 1px solid var(--border-color);
+      color: var(--text-main);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      flex-shrink: 0;
+    }
+
+    /* ==========================================================================
+       3. STAGE, CANVAS & PAN/ZOOM CONTAINER
+       ========================================================================== */
+    #stage {
+      position: relative;
+      flex: 1;
+      width: 100%;
+      overflow: hidden;
+      touch-action: none;
+      user-select: none;
+      background-color: var(--bg-app);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    #canvasContainer {
+      position: absolute;
+      left: 0;
+      top: 0;
+      transform-origin: 0 0;
+      will-change: transform;
+      background-image: linear-gradient(45deg, var(--checker-2) 25%, transparent 25%),
+                        linear-gradient(-45deg, var(--checker-2) 25%, transparent 25%),
+                        linear-gradient(45deg, transparent 75%, var(--checker-2) 75%),
+                        linear-gradient(-45deg, transparent 75%, var(--checker-2) 75%);
+      background-size: 16px 16px;
+      background-position: 0 0, 0 8px, 8px -8px, -8px 0px;
+      background-color: var(--checker-1);
+      box-shadow: 0 10px 25px -5px rgba(0,0,0,0.3);
+      display: none;
+    }
+
+    #mainCanvas {
+      display: block;
+    }
+
+    /* Welcome Dropzone Card */
+    #welcomeCard {
+      width: 90%;
+      max-width: 440px;
+      padding: 32px 24px;
+      background-color: var(--bg-card);
+      border: 2px dashed var(--border-color);
+      border-radius: 16px;
+      text-align: center;
+      box-shadow: var(--shadow-lg);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 16px;
+      z-index: 10;
+      transition: border-color 0.2s;
+    }
+
+    #welcomeCard.drag-over {
+      border-color: var(--primary);
+      background-color: var(--primary-light);
+    }
+
+    .welcome-badge {
+      width: 52px;
+      height: 52px;
+      border-radius: 14px;
+      background-color: var(--primary-light);
+      color: var(--primary);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .welcome-badge svg {
+      width: 28px;
+      height: 28px;
+    }
+
+    .welcome-title {
+      font-size: 18px;
+      font-weight: 700;
+      color: var(--text-main);
+    }
+
+    .welcome-desc {
+      font-size: 13px;
+      color: var(--text-muted);
+      line-height: 1.4;
+    }
+
+    .welcome-actions {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 10px;
+      width: 100%;
+      margin-top: 4px;
+    }
+
+    .btn {
+      height: 36px;
+      padding: 0 14px;
+      font-size: 13px;
+      font-weight: 600;
+      border-radius: 8px;
+      border: 1px solid transparent;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      transition: all 0.15s;
+    }
+
+    .btn-primary {
+      background-color: var(--primary);
+      color: #ffffff;
+    }
+    .btn-primary:hover { background-color: var(--primary-hover); }
+
+    .btn-secondary {
+      background-color: var(--bg-toolbar-btn);
+      color: var(--text-main);
+      border-color: var(--border-color);
+    }
+    .btn-secondary:hover { background-color: var(--bg-toolbar-btn-hover); }
+
+    .btn-accent {
+      background-color: var(--primary-light);
+      color: var(--primary);
+      border-color: rgba(37, 99, 235, 0.3);
+    }
+
+    /* ==========================================================================
+       4. SCREEN-SPACE CAD SELECTION VIEWFINDER OVERLAY
+       ========================================================================== */
+    #selectionOverlay {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      z-index: 40;
+      display: none;
+    }
+
+    .scrim-panel {
+      position: absolute;
+      background-color: rgba(10, 15, 28, 0.48);
+      pointer-events: auto;
+    }
+
+    #selFrame {
+      position: absolute;
+      pointer-events: none;
+      box-sizing: border-box;
+      border: 1px solid #0f172a;
+      box-shadow: 0 0 0 1px rgba(255,255,255,0.4);
+    }
+
+    #selFrameInner {
+      position: absolute;
+      inset: -1px;
+      border: 1.5px dashed var(--accent-cyan);
+      animation: ants 18s linear infinite;
+    }
+
+    @keyframes ants {
+      0% { stroke-dashoffset: 0; }
+      100% { stroke-dashoffset: 200; }
+    }
+
+    /* CAD Grid & Center Crosshair */
+    .cad-grid {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      display: grid;
+      grid-template-columns: 1fr 1fr 1fr;
+      grid-template-rows: 1fr 1fr 1fr;
+    }
+
+    .cad-cell {
+      border: 0.5px dashed rgba(0, 229, 255, 0.25);
+    }
+
+    .cad-crosshair {
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      width: 16px;
+      height: 16px;
+      transform: translate(-50%, -50%);
+      pointer-events: none;
+    }
+    .cad-crosshair::before, .cad-crosshair::after {
+      content: '';
+      position: absolute;
+      background-color: var(--accent-cyan);
+      opacity: 0.8;
+    }
+    .cad-crosshair::before { left: 7px; top: 0; width: 2px; height: 16px; }
+    .cad-crosshair::after { top: 7px; left: 0; width: 16px; height: 2px; }
+
+    /* CAD L-Bracket corners */
+    .cad-bracket {
+      position: absolute;
+      width: 12px;
+      height: 12px;
+      border: 2px solid var(--accent-cyan);
+      pointer-events: none;
+    }
+    .cad-b-tl { top: -2px; left: -2px; border-right: none; border-bottom: none; }
+    .cad-b-tr { top: -2px; right: -2px; border-left: none; border-bottom: none; }
+    .cad-b-bl { bottom: -2px; left: -2px; border-right: none; border-top: none; }
+    .cad-b-br { bottom: -2px; right: -2px; border-left: none; border-top: none; }
+
+    /* HUD Badge */
+    #selHud {
+      position: absolute;
+      bottom: calc(100% + 6px);
+      left: 0;
+      background: rgba(15, 23, 42, 0.88);
+      backdrop-filter: blur(4px);
+      color: #00e5ff;
+      font-family: monospace;
+      font-size: 11px;
+      font-weight: 600;
+      padding: 3px 8px;
+      border-radius: 4px;
+      border: 1px solid rgba(0, 229, 255, 0.4);
+      white-space: nowrap;
+      pointer-events: none;
+    }
+
+    /* Handles */
+    .handle-touch-target {
+      position: absolute;
+      width: 44px;
+      height: 44px;
+      transform: translate(-50%, -50%);
+      pointer-events: auto;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      z-index: 45;
+    }
+
+    .handle-visible-knob {
+      width: 12px;
+      height: 12px;
+      border-radius: 50%;
+      background-color: #ffffff;
+      border: 2px solid #0f172a;
+      box-shadow: 0 0 0 2px var(--accent-cyan);
+    }
+
+    /* ==========================================================================
+       5. FLOATING ZOOM BAR & STATUS BAR
+       ========================================================================== */
+    .floating-zoom-bar {
+      position: absolute;
+      bottom: 34px;
+      right: 12px;
+      background: var(--bg-card);
+      border: 1px solid var(--border-color);
+      border-radius: 20px;
+      padding: 3px 6px;
+      display: flex;
+      align-items: center;
+      gap: 2px;
+      box-shadow: var(--shadow-md);
+      z-index: 50;
+      user-select: none;
+    }
+
+    .zoom-btn {
+      width: 26px;
+      height: 26px;
+      border-radius: 50%;
+      border: none;
+      background: transparent;
+      color: var(--text-main);
+      font-size: 14px;
+      font-weight: 700;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .zoom-btn:hover { background-color: var(--bg-toolbar-btn-hover); }
+
+    .zoom-readout {
+      font-size: 11.5px;
+      font-weight: 600;
+      padding: 0 6px;
+      cursor: pointer;
+      color: var(--text-main);
+    }
+
+    footer {
+      height: 24px;
+      background-color: var(--bg-header);
+      border-top: 1px solid var(--border-color);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 10px;
+      font-size: 11px;
+      color: var(--text-muted);
+      z-index: 60;
+      flex-shrink: 0;
+      user-select: none;
+    }
+
+    /* ==========================================================================
+       6. MODALS SYSTEM
+       ========================================================================== */
+    .modal-overlay {
+      position: fixed;
+      inset: 0;
+      background-color: rgba(0, 0, 0, 0.55);
+      backdrop-filter: blur(3px);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      z-index: 9999;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.2s ease;
+      padding: 12px;
+    }
+
+    .modal-overlay.active {
+      opacity: 1;
+      pointer-events: auto;
+    }
+
+    .modal-card {
+      background-color: var(--bg-modal);
+      border: 1px solid var(--border-color);
+      border-radius: 14px;
+      width: 100%;
+      max-width: 440px;
+      max-height: calc(100dvh - 24px);
+      display: flex;
+      flex-direction: column;
+      box-shadow: var(--shadow-lg);
+      overflow: hidden;
+    }
+
+    .modal-header {
+      padding: 12px 16px;
+      border-bottom: 1px solid var(--border-color);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .modal-title {
+      font-size: 15px;
+      font-weight: 700;
+      color: var(--text-main);
+    }
+
+    .modal-close {
+      background: transparent;
+      border: none;
+      color: var(--text-muted);
+      cursor: pointer;
+      padding: 4px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      border-radius: 6px;
+    }
+    .modal-close:hover { background-color: var(--bg-toolbar-btn-hover); color: var(--text-main); }
+
+    .modal-body {
+      padding: 16px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      font-size: 13px;
+    }
+
+    .modal-footer {
+      padding: 12px 16px;
+      border-top: 1px solid var(--border-color);
+      display: flex;
+      align-items: center;
+      justify-content: flex-end;
+      gap: 8px;
+      background-color: rgba(0,0,0,0.02);
+    }
+
+    .form-group {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .form-label {
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--text-muted);
+    }
+
+    .form-input, .form-select {
+      height: 36px;
+      padding: 0 10px;
+      border-radius: 8px;
+      border: 1px solid var(--border-color);
+      background-color: var(--bg-app);
+      color: var(--text-main);
+      font-size: 13px;
+      outline: none;
+    }
+    .form-input:focus, .form-select:focus {
+      border-color: var(--primary);
+    }
+
+    .preset-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 6px;
+    }
+
+    /* ==========================================================================
+       7. UPGRADED DOCUMENT SCANNER MODAL (EXACT SPEC & HIGH-VISIBILITY CORNERS)
+       ========================================================================== */
+    #scannerModalCard {
+      max-width: 680px;
+      height: 90dvh;
+    }
+
+    .scanner-step {
+      display: none;
+      flex: 1;
+      flex-direction: column;
+      min-height: 0;
+    }
+    .scanner-step.active {
+      display: flex;
+    }
+
+    /* Step 1: Camera */
+    .cam-preview-container {
+      position: relative;
+      flex: 1;
+      background: #000;
+      border-radius: 10px;
+      overflow: hidden;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      min-height: 240px;
+    }
+
+    #camVideo {
+      width: 100%;
+      height: 100%;
+      object-fit: contain;
+    }
+
+    #camOverlayCanvas {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      width: 100%;
+      height: 100%;
+    }
+
+    /* Step 2: Interactive Stage */
+    .scanner-stage-container {
+      position: relative;
+      flex: 1;
+      background-color: #0f172a;
+      border-radius: 10px;
+      overflow: hidden;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      touch-action: none;
+      user-select: none;
+      min-height: 280px;
+    }
+
+    #scannerStageCanvas {
+      max-width: 100%;
+      max-height: 100%;
+      display: block;
+      object-fit: contain;
+    }
+
+    #scannerSvgOverlay {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+    }
+
+    /* 64x64 Touch target container for corner handles */
+    .scan-corner-target {
+      position: absolute;
+      width: 64px;
+      height: 64px;
+      transform: translate(-50%, -50%);
+      pointer-events: auto;
+      cursor: move;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      z-index: 100;
+    }
+
+    /* 36px Visible High-Visibility Corner Ring */
+    .scan-corner-ring {
+      width: 36px;
+      height: 36px;
+      border-radius: 50%;
+      border: 3px solid #0f172a;
+      box-shadow: 0 0 0 3.5px #00e5ff, 0 4px 12px rgba(0,0,0,0.5);
+      background-color: rgba(0, 229, 255, 0.25);
+      position: relative;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transition: transform 0.1s;
+    }
+    .scan-corner-target:active .scan-corner-ring {
+      transform: scale(1.15);
+      background-color: rgba(0, 229, 255, 0.4);
+    }
+
+    /* Precision crosshair in corner ring center */
+    .scan-corner-ring::before, .scan-corner-ring::after {
+      content: '';
+      position: absolute;
+      background-color: #00e5ff;
+      box-shadow: 0 0 2px #0f172a;
+    }
+    .scan-corner-ring::before { width: 2px; height: 14px; }
+    .scan-corner-ring::after { width: 14px; height: 2px; }
+
+    /* Live Magnifier Loupe */
+    #scannerLoupe {
+      position: absolute;
+      width: 110px;
+      height: 110px;
+      border-radius: 50%;
+      border: 3px solid #ffffff;
+      box-shadow: 0 0 0 2px #00e5ff, 0 8px 20px rgba(0,0,0,0.6);
+      overflow: hidden;
+      pointer-events: none;
+      z-index: 200;
+      display: none;
+      background: #000;
+    }
+    #scannerLoupeCanvas {
+      width: 100%;
+      height: 100%;
+    }
+    .loupe-crosshair {
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      width: 16px;
+      height: 16px;
+      transform: translate(-50%, -50%);
+      pointer-events: none;
+    }
+    .loupe-crosshair::before, .loupe-crosshair::after {
+      content: '';
+      position: absolute;
+      background-color: #00e5ff;
+      box-shadow: 0 0 2px #000;
+    }
+    .loupe-crosshair::before { left: 7px; top: 0; width: 2px; height: 16px; }
+    .loupe-crosshair::after { top: 7px; left: 0; width: 16px; height: 2px; }
+
+    /* Step 3: Rectified Preview */
+    .scanner-preview-container {
+      position: relative;
+      flex: 1;
+      background-color: var(--bg-app);
+      border-radius: 10px;
+      overflow: hidden;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      min-height: 240px;
+    }
+    #scannerResultCanvas {
+      max-width: 100%;
+      max-height: 100%;
+      display: block;
+      object-fit: contain;
+      box-shadow: var(--shadow-md);
+    }
+
+    .filter-bar {
+      display: flex;
+      gap: 6px;
+      overflow-x: auto;
+      padding: 4px 0;
+    }
+    .filter-btn {
+      flex: 1;
+      height: 32px;
+      font-size: 11.5px;
+      font-weight: 600;
+      white-space: nowrap;
+    }
+
+    /* Toast Notification */
+    #toast {
+      position: fixed;
+      bottom: 40px;
+      left: 50%;
+      transform: translateX(-50%) translateY(100px);
+      background-color: rgba(15, 23, 42, 0.9);
+      color: #ffffff;
+      font-size: 12px;
+      font-weight: 500;
+      padding: 8px 16px;
+      border-radius: 20px;
+      box-shadow: var(--shadow-lg);
+      z-index: 10000;
+      transition: transform 0.25s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+      pointer-events: none;
+    }
+    #toast.show {
+      transform: translateX(-50%) translateY(0);
+    }
+  </style>
+</head>
+<body>
+
+  <!-- ==========================================================================
+       HEADER BAR
+       ========================================================================== -->
+  <header>
+    <div class="brand">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+        <rect x="3" y="3" width="18" height="18" rx="3"></rect>
+        <circle cx="8.5" cy="8.5" r="1.5"></circle>
+        <path d="M21 15l-5-5L5 21"></path>
+      </svg>
+      <div class="brand-title">
+        PixelStudio
+        <span class="version-badge">v2.0</span>
+      </div>
+    </div>
+
+    <div class="toolbar-container" id="toolbar">
+      <button class="tb-btn" id="tbOpen" title="Bild oder PDF öffnen">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"></path></svg>
+        Öffnen
+      </button>
+      <button class="tb-btn" id="tbPaste" title="Aus Zwischenablage einfügen">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"></path><rect x="8" y="2" width="8" height="4" rx="1" ry="1"></rect></svg>
+        Einfügen
+      </button>
+      <button class="tb-btn" id="tbScan" title="Dokumentenscanner öffnen">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 7V5a2 2 0 0 1 2-2h2M17 3h2a2 2 0 0 1 2 2v2M21 17v2a2 2 0 0 1-2 2h-2M7 21H5a2 2 0 0 1-2-2v-2"></path><line x1="7" y1="12" x2="17" y2="12"></line></svg>
+        Scanner
+      </button>
+      <button class="tb-btn" id="tbSave" title="Bild exportieren/speichern" disabled>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"></path><polyline points="17 21 17 13 7 13 7 21"></polyline><polyline points="7 3 7 8 15 8"></polyline></svg>
+        Speichern
+      </button>
+
+      <div class="v-divider"></div>
+
+      <button class="tb-btn active" id="tbModeSelect" title="Auswahlwerkzeug">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="1" stroke-dasharray="4 4"></rect></svg>
+        Auswahl
+      </button>
+      <button class="tb-btn" id="tbModePan" title="Verschieben-Werkzeug">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="5 9 2 12 5 15"></polyline><polyline points="9 5 12 2 15 5"></polyline><polyline points="15 19 12 22 9 19"></polyline><polyline points="19 9 22 12 19 15"></polyline><line x1="2" y1="12" x2="22" y2="12"></line><line x1="12" y1="2" x2="12" y2="22"></line></svg>
+        Verschieben
+      </button>
+      <button class="tb-btn" id="tbCrop" title="Auf Auswahl zuschneiden" disabled>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 2v14a2 2 0 0 0 2 2h14"></path><path d="M18 22V8a2 2 0 0 0-2-2H2"></path></svg>
+        Zuschneiden
+      </button>
+      <button class="tb-btn" id="tbCopy" title="Auswahl in Zwischenablage kopieren" disabled>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path></svg>
+        Kopieren
+      </button>
+      <button class="tb-btn" id="tbResize" title="Bildgröße ändern" disabled>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="15 3 21 3 21 9"></polyline><polyline points="9 21 3 21 3 15"></polyline><line x1="21" y1="3" x2="14" y2="10"></line><line x1="3" y1="21" x2="10" y2="14"></line></svg>
+        Größe
+      </button>
+      <button class="tb-btn" id="tbUnit" title="Einheit & Resolution anpassen">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="4" y1="21" x2="4" y2="14"></line><line x1="4" y1="10" x2="4" y2="3"></line><line x1="12" y1="21" x2="12" y2="12"></line><line x1="12" y1="8" x2="12" y2="3"></line><line x1="20" y1="21" x2="20" y2="16"></line><line x1="20" y1="12" x2="20" y2="3"></line><line x1="1" y1="14" x2="7" y2="14"></line><line x1="9" y1="8" x2="15" y2="8"></line><line x1="17" y1="16" x2="23" y2="16"></line></svg>
+        <span id="unitBtnLabel">Einheit (px)</span>
+      </button>
+
+      <div class="v-divider"></div>
+
+      <button class="tb-btn" id="tbUndo" title="Rückgängig" disabled>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="1 4 1 10 7 10"></polyline><path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10"></path></svg>
+        Rückgängig
+      </button>
+      <button class="tb-btn" id="tbRedo" title="Wiederholen" disabled>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="23 4 23 10 17 10"></polyline><path d="M20.49 15a9 9 0 1 1-2.13-9.36L23 10"></path></svg>
+        Wiederholen
+      </button>
+    </div>
+
+    <button class="theme-toggle-btn" id="themeToggleBtn" title="Design wechseln">
+      <svg id="themeIconSun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="display:none;"><circle cx="12" cy="12" r="5"></circle><line x1="12" y1="1" x2="12" y2="3"></line><line x1="12" y1="21" x2="12" y2="23"></line><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"></line><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"></line><line x1="1" y1="12" x2="3" y2="12"></line><line x1="21" y1="12" x2="23" y2="12"></line><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"></line><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"></line></svg>
+      <svg id="themeIconMoon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path></svg>
+    </button>
+  </header>
+
+  <!-- Hidden File Input -->
+  <input type="file" id="fileInput" accept="image/jpeg,image/png,image/gif,image/bmp,application/pdf,.pdf" style="display:none;">
+
+  <!-- ==========================================================================
+       MAIN WORKSPACE STAGE
+       ========================================================================== -->
+  <div id="stage">
+    <!-- Welcome Dropzone Card -->
+    <div id="welcomeCard">
+      <div class="welcome-badge">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="3"></rect><circle cx="8.5" cy="8.5" r="1.5"></circle><polyline points="21 15 16 10 5 21"></polyline></svg>
+      </div>
+      <div>
+        <div class="welcome-title">Bild öffnen oder einfügen</div>
+        <div class="welcome-desc">Ziehe eine Datei hierher, wähle ein Bild aus oder füge es aus der Zwischenablage ein.</div>
+      </div>
+      <div class="welcome-actions">
+        <button class="btn btn-primary" id="btnWelcomeOpen">Datei wählen</button>
+        <button class="btn btn-secondary" id="btnWelcomePaste">Zwischenablage</button>
+        <button class="btn btn-accent" id="btnWelcomeScan">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 7V5a2 2 0 0 1 2-2h2M17 3h2a2 2 0 0 1 2 2v2M21 17v2a2 2 0 0 1-2 2h-2M7 21H5a2 2 0 0 1-2-2v-2"></path><line x1="7" y1="12" x2="17" y2="12"></line></svg>
+          Dokumentenscanner
+        </button>
+      </div>
+      <div style="font-size: 11px; color: var(--text-muted);">Unterstützte Formate: JPG, JPEG, PNG, GIF, BMP, PDF (1. Seite)</div>
+    </div>
+
+    <!-- Canvas Container -->
+    <div id="canvasContainer">
+      <canvas id="mainCanvas"></canvas>
+    </div>
+
+    <!-- Screen-space Viewfinder Overlay -->
+    <div id="selectionOverlay">
+      <div class="scrim-panel" id="scrimTop"></div>
+      <div class="scrim-panel" id="scrimBottom"></div>
+      <div class="scrim-panel" id="scrimLeft"></div>
+      <div class="scrim-panel" id="scrimRight"></div>
+
+      <div id="selFrame">
+        <div id="selFrameInner"></div>
+        <div class="cad-grid">
+          <div class="cad-cell"></div><div class="cad-cell"></div><div class="cad-cell"></div>
+          <div class="cad-cell"></div><div class="cad-cell"></div><div class="cad-cell"></div>
+          <div class="cad-cell"></div><div class="cad-cell"></div><div class="cad-cell"></div>
+        </div>
+        <div class="cad-crosshair"></div>
+        <div class="cad-bracket cad-b-tl"></div>
+        <div class="cad-bracket cad-b-tr"></div>
+        <div class="cad-bracket cad-b-bl"></div>
+        <div class="cad-bracket cad-b-br"></div>
+        <div id="selHud">0 × 0 px</div>
+      </div>
+
+      <!-- 8 Handles -->
+      <div class="handle-touch-target" data-handle="nw"><div class="handle-visible-knob"></div></div>
+      <div class="handle-touch-target" data-handle="n"><div class="handle-visible-knob"></div></div>
+      <div class="handle-touch-target" data-handle="ne"><div class="handle-visible-knob"></div></div>
+      <div class="handle-touch-target" data-handle="e"><div class="handle-visible-knob"></div></div>
+      <div class="handle-touch-target" data-handle="se"><div class="handle-visible-knob"></div></div>
+      <div class="handle-touch-target" data-handle="s"><div class="handle-visible-knob"></div></div>
+      <div class="handle-touch-target" data-handle="sw"><div class="handle-visible-knob"></div></div>
+      <div class="handle-touch-target" data-handle="w"><div class="handle-visible-knob"></div></div>
+    </div>
+
+    <!-- Floating Zoom Controls -->
+    <div class="floating-zoom-bar" id="zoomBar">
+      <button class="zoom-btn" id="zoomOutBtn" title="Verkleinern">-</button>
+      <span class="zoom-readout" id="zoomText" title="Klicken für 100%">100%</span>
+      <button class="zoom-btn" id="zoomInBtn" title="Vergrößern">+</button>
+      <button class="btn btn-secondary" id="zoomFitBtn" style="height:24px; padding:0 8px; font-size:11px; border-radius:12px; margin-left:2px;">Fit</button>
+    </div>
+  </div>
+
+  <!-- Footer Status Bar -->
+  <footer>
+    <div id="statusDimensions">Kein Bild geladen</div>
+    <div id="statusSelection">Keine Auswahl</div>
+    <div id="statusDpi">300 DPI (px)</div>
+  </footer>
+
+  <!-- ==========================================================================
+       MODALS SYSTEM HTML
+       ========================================================================== -->
+  <!-- 1. Units & DPI Modal -->
+  <div class="modal-overlay" id="modalUnits">
+    <div class="modal-card">
+      <div class="modal-header">
+        <div class="modal-title">Einheit & DPI Einstellungen</div>
+        <button class="modal-close" data-close="modalUnits">&times;</button>
+      </div>
+      <div class="modal-body">
+        <div class="form-group">
+          <label class="form-label">Maßeinheit</label>
+          <select class="form-select" id="unitSelect">
+            <option value="px">Pixel (px)</option>
+            <option value="cm">Zentimeter (cm)</option>
+            <option value="mm">Millimeter (mm)</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Auflösung (DPI / PPI)</label>
+          <input type="number" class="form-input" id="dpiInput" value="300" min="1" max="2400">
+          <div class="preset-grid" style="margin-top: 4px;">
+            <button class="btn btn-secondary dpi-preset" data-dpi="72">72</button>
+            <button class="btn btn-secondary dpi-preset" data-dpi="96">96</button>
+            <button class="btn btn-secondary dpi-preset" data-dpi="150">150</button>
+            <button class="btn btn-secondary dpi-preset" data-dpi="300">300</button>
+          </div>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-primary" data-close="modalUnits">Fertig</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 2. Resize Modal -->
+  <div class="modal-overlay" id="modalResize">
+    <div class="modal-card">
+      <div class="modal-header">
+        <div class="modal-title">Bildgröße ändern</div>
+        <button class="modal-close" data-close="modalResize">&times;</button>
+      </div>
+      <div class="modal-body">
+        <div class="preset-grid">
+          <button class="btn btn-secondary resize-preset" data-scale="0.25">25%</button>
+          <button class="btn btn-secondary resize-preset" data-scale="0.50">50%</button>
+          <button class="btn btn-secondary resize-preset" data-scale="0.75">75%</button>
+          <button class="btn btn-secondary resize-preset" data-scale="2.00">200%</button>
+        </div>
+        <div style="display: flex; gap: 10px; align-items: center;">
+          <div class="form-group" style="flex:1;">
+            <label class="form-label">Breite (<span class="lbl-unit">px</span>)</label>
+            <input type="number" class="form-input" id="resizeWidth" step="any">
+          </div>
+          <div style="margin-top: 18px;">
+            <button class="btn btn-secondary" id="btnLockAspect" title="Seitenverhältnis sperren" style="padding:0 8px; height:36px;">
+              🔒
+            </button>
+          </div>
+          <div class="form-group" style="flex:1;">
+            <label class="form-label">Höhe (<span class="lbl-unit">px</span>)</label>
+            <input type="number" class="form-input" id="resizeHeight" step="any">
+          </div>
+        </div>
+        <div style="font-size: 11.5px; color: var(--text-muted);" id="resizePxReadout">
+          Ergebnis: 0 × 0 Pixel
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-secondary" data-close="modalResize">Abbrechen</button>
+        <button class="btn btn-primary" id="btnApplyResize">Anwenden</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 3. Export Modal -->
+  <div class="modal-overlay" id="modalExport">
+    <div class="modal-card">
+      <div class="modal-header">
+        <div class="modal-title">Bild speichern / exportieren</div>
+        <button class="modal-close" data-close="modalExport">&times;</button>
+      </div>
+      <div class="modal-body">
+        <div class="form-group">
+          <label class="form-label">Dateiname</label>
+          <input type="text" class="form-input" id="exportFilename" value="pixelstudio_bild">
+        </div>
+        <div class="form-group">
+          <label class="form-label">Format</label>
+          <select class="form-select" id="exportFormat">
+            <option value="png">PNG (Verlustfrei)</option>
+            <option value="jpg">JPG / JPEG (Komprimiert)</option>
+            <option value="gif">GIF (256 Farben quantized)</option>
+            <option value="bmp">BMP (24-bit unkomprimiert)</option>
+          </select>
+        </div>
+        <div class="form-group" id="jpgQualityGroup" style="display:none;">
+          <label class="form-label">JPG Qualität: <span id="jpgQualValue">90%</span></label>
+          <input type="range" id="jpgQualitySlider" min="10" max="100" value="90" style="width:100%;">
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-secondary" data-close="modalExport">Abbrechen</button>
+        <button class="btn btn-primary" id="btnConfirmExport">Herunterladen</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 4. Clipboard Fallback Modal -->
+  <div class="modal-overlay" id="modalClipboard">
+    <div class="modal-card">
+      <div class="modal-header">
+        <div class="modal-title">Aus Zwischenablage einfügen</div>
+        <button class="modal-close" data-close="modalClipboard">&times;</button>
+      </div>
+      <div class="modal-body">
+        <div style="font-size:12.5px; color:var(--text-muted);">
+          Drücke <b>Strg + V</b> oder füge ein Bild in das Textfeld unten ein (auf Android lange drücken -> Einfügen):
+        </div>
+        <textarea id="clipboardPasteBox" class="form-input" style="height: 100px; padding:10px; resize:none;" placeholder="Hier einfügen..."></textarea>
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-secondary" data-close="modalClipboard">Schließen</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==========================================================================
+       5. UPGRADED DOCUMENT SCANNER MODAL (3 STEPS)
+       ========================================================================== -->
+  <div class="modal-overlay" id="modalScanner">
+    <div class="modal-card" id="scannerModalCard">
+      <div class="modal-header">
+        <div class="modal-title" id="scannerModalTitle">Dokumentenscanner</div>
+        <button class="modal-close" id="btnCloseScannerModal">&times;</button>
+      </div>
+      <div class="modal-body" style="padding:10px; gap:10px;">
+        
+        <!-- STEP 1: CAPTURE -->
+        <div class="scanner-step active" id="scanStep1">
+          <div class="cam-preview-container">
+            <video id="camVideo" autoplay playsinline muted></video>
+            <canvas id="camOverlayCanvas"></canvas>
+          </div>
+          <div style="display:flex; justify-content:center; gap:10px; margin-top:10px;">
+            <button class="btn btn-primary" id="btnCamShutter" style="height:42px; padding:0 24px; font-size:14px;">
+              📷 Aufnehmen
+            </button>
+            <button class="btn btn-secondary" id="btnCamUpload" style="height:42px;">
+              📁 Foto wählen / App
+            </button>
+            <input type="file" id="scanFileInput" accept="image/*" style="display:none;">
+          </div>
+        </div>
+
+        <!-- STEP 2: CORNER ADJUSTMENT -->
+        <div class="scanner-step" id="scanStep2">
+          <div class="scanner-stage-container" id="scanStageBox">
+            <canvas id="scannerStageCanvas"></canvas>
+            <svg id="scannerSvgOverlay">
+              <defs>
+                <mask id="scanMask">
+                  <rect width="100%" height="100%" fill="white" />
+                  <polygon id="scanMaskPoly" points="0,0 0,0 0,0 0,0" fill="black" />
+                </mask>
+              </defs>
+              <!-- Dimmed scrim outside quad -->
+              <rect width="100%" height="100%" fill="rgba(10, 15, 28, 0.55)" mask="url(#scanMask)" />
+              <!-- Dual-stroke polygon frame -->
+              <polygon id="scanPolyDark" points="0,0 0,0 0,0 0,0" fill="none" stroke="#0f172a" stroke-width="4.5" />
+              <polygon id="scanPolyCyan" points="0,0 0,0 0,0 0,0" fill="none" stroke="#00e5ff" stroke-width="2.5" />
+            </svg>
+
+            <!-- 4 Corner Touch Handles (64x64 target, 36px ring) -->
+            <div class="scan-corner-target" id="handleTL"><div class="scan-corner-ring"></div></div>
+            <div class="scan-corner-target" id="handleTR"><div class="scan-corner-ring"></div></div>
+            <div class="scan-corner-target" id="handleBR"><div class="scan-corner-ring"></div></div>
+            <div class="scan-corner-target" id="handleBL"><div class="scan-corner-ring"></div></div>
+
+            <!-- Floating Zoom-Lupe Magnifier -->
+            <div id="scannerLoupe">
+              <canvas id="scannerLoupeCanvas" width="110" height="110"></canvas>
+              <div class="loupe-crosshair"></div>
+            </div>
+          </div>
+
+          <!-- Step 2 Controls -->
+          <div style="display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:8px; margin-top:8px;">
+            <div style="display:flex; gap:6px;">
+              <button class="btn btn-secondary" id="btnAutoCorners" title="Automatische Eckenerkennung erneut ausführen">
+                ✨ Auto-Ecken
+              </button>
+              <button class="btn btn-secondary" id="btnResetCorners" title="Ecken zurücksetzen">
+                🔄 Zurücksetzen
+              </button>
+            </div>
+
+            <div style="display:flex; align-items:center; gap:6px;">
+              <span class="form-label" style="margin:0;">Format:</span>
+              <select class="form-select" id="scanAspectSelect" style="height:32px; font-size:12px;">
+                <option value="auto">Auto (Geometrie)</option>
+                <option value="a4_p">DIN A4 Hoch</option>
+                <option value="a4_l">DIN A4 Quer</option>
+              </select>
+            </div>
+
+            <button class="btn btn-primary" id="btnRectify">
+              ⚡ Entzerren
+            </button>
+          </div>
+        </div>
+
+        <!-- STEP 3: RECTIFIED PREVIEW & FILTERS -->
+        <div class="scanner-step" id="scanStep3">
+          <div class="scanner-preview-container">
+            <canvas id="scannerResultCanvas"></canvas>
+          </div>
+
+          <div class="filter-bar" style="margin-top:8px;">
+            <button class="btn btn-secondary filter-btn active" data-filter="orig">Original</button>
+            <button class="btn btn-secondary filter-btn" data-filter="doc">Dokument</button>
+            <button class="btn btn-secondary filter-btn" data-filter="gray">Graustufen</button>
+            <button class="btn btn-secondary filter-btn" data-filter="bw">Schwarz-Weiß</button>
+            <button class="btn btn-secondary filter-btn" id="btnRotateScan" style="flex:0 0 auto; padding:0 10px;">↻ 90°</button>
+          </div>
+        </div>
+
+      </div>
+
+      <div class="modal-footer" id="scannerModalFooter">
+        <button class="btn btn-secondary" id="btnScannerBack" style="display:none;">Zurück</button>
+        <button class="btn btn-primary" id="btnApplyScanToEditor" style="display:none;">
+          In Editor übernehmen
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Element -->
+  <div id="toast"></div>
+
+  <!-- ==========================================================================
+       8. JAVASCRIPT LOGIC
+       ========================================================================== -->
+  <script>
+    // Global Application State
+    const state = {
+      theme: 'light',
+      image: null,           // HTMLImageElement or Canvas
+      imgWidth: 0,
+      imgHeight: 0,
+      panX: 0,
+      panY: 0,
+      zoom: 1.0,
+      activeMode: 'select',  // 'select' or 'pan'
+      unit: 'px',            // 'px', 'cm', 'mm'
+      dpi: 300,
+      selection: null,       // { x, y, w, h } in image pixel coordinates
+      isDraggingSelection: false,
+      isResizingSelection: false,
+      activeHandle: null,
+      dragStartPos: { x: 0, y: 0 },
+      selectionStartRect: null,
+      undoStack: [],
+      redoStack: [],
+      maxUndo: 20
+    };
+
+    // DOM Elements Cache
+    const el = {
+      html: document.documentElement,
+      stage: document.getElementById('stage'),
+      canvasContainer: document.getElementById('canvasContainer'),
+      mainCanvas: document.getElementById('mainCanvas'),
+      welcomeCard: document.getElementById('welcomeCard'),
+      fileInput: document.getElementById('fileInput'),
+      selectionOverlay: document.getElementById('selectionOverlay'),
+      selFrame: document.getElementById('selFrame'),
+      selHud: document.getElementById('selHud'),
+      scrimTop: document.getElementById('scrimTop'),
+      scrimBottom: document.getElementById('scrimBottom'),
+      scrimLeft: document.getElementById('scrimLeft'),
+      scrimRight: document.getElementById('scrimRight'),
+      zoomText: document.getElementById('zoomText'),
+      statusDimensions: document.getElementById('statusDimensions'),
+      statusSelection: document.getElementById('statusSelection'),
+      statusDpi: document.getElementById('statusDpi'),
+      unitBtnLabel: document.getElementById('unitBtnLabel'),
+      // Buttons
+      tbOpen: document.getElementById('tbOpen'),
+      tbPaste: document.getElementById('tbPaste'),
+      tbScan: document.getElementById('tbScan'),
+      tbSave: document.getElementById('tbSave'),
+      tbModeSelect: document.getElementById('tbModeSelect'),
+      tbModePan: document.getElementById('tbModePan'),
+      tbCrop: document.getElementById('tbCrop'),
+      tbCopy: document.getElementById('tbCopy'),
+      tbResize: document.getElementById('tbResize'),
+      tbUnit: document.getElementById('tbUnit'),
+      tbUndo: document.getElementById('tbUndo'),
+      tbRedo: document.getElementById('tbRedo'),
+      themeToggleBtn: document.getElementById('themeToggleBtn'),
+      themeIconSun: document.getElementById('themeIconSun'),
+      themeIconMoon: document.getElementById('themeIconMoon'),
+      btnWelcomeOpen: document.getElementById('btnWelcomeOpen'),
+      btnWelcomePaste: document.getElementById('btnWelcomePaste'),
+      btnWelcomeScan: document.getElementById('btnWelcomeScan'),
+      // Zoom
+      zoomOutBtn: document.getElementById('zoomOutBtn'),
+      zoomInBtn: document.getElementById('zoomInBtn'),
+      zoomFitBtn: document.getElementById('zoomFitBtn'),
+      // Modals
+      modalUnits: document.getElementById('modalUnits'),
+      unitSelect: document.getElementById('unitSelect'),
+      dpiInput: document.getElementById('dpiInput'),
+      modalResize: document.getElementById('modalResize'),
+      resizeWidth: document.getElementById('resizeWidth'),
+      resizeHeight: document.getElementById('resizeHeight'),
+      resizePxReadout: document.getElementById('resizePxReadout'),
+      btnLockAspect: document.getElementById('btnLockAspect'),
+      btnApplyResize: document.getElementById('btnApplyResize'),
+      modalExport: document.getElementById('modalExport'),
+      exportFilename: document.getElementById('exportFilename'),
+      exportFormat: document.getElementById('exportFormat'),
+      jpgQualityGroup: document.getElementById('jpgQualityGroup'),
+      jpgQualitySlider: document.getElementById('jpgQualitySlider'),
+      jpgQualValue: document.getElementById('jpgQualValue'),
+      btnConfirmExport: document.getElementById('btnConfirmExport'),
+      modalClipboard: document.getElementById('modalClipboard'),
+      clipboardPasteBox: document.getElementById('clipboardPasteBox'),
+      toast: document.getElementById('toast')
+    };
+
+    let lockAspectRatio = true;
+    let resizeAspect = 1.0;
+
+    /* ==========================================================================
+       UTILITY FUNCTIONS
+       ========================================================================== */
+    function showToast(msg) {
+      el.toast.textContent = msg;
+      el.toast.classList.add('show');
+      setTimeout(() => el.toast.classList.remove('show'), 2500);
+    }
+
+    function unitFactor() {
+      if (state.unit === 'cm') return 2.54 / state.dpi;
+      if (state.unit === 'mm') return 25.4 / state.dpi;
+      return 1;
+    }
+
+    function formatVal(px) {
+      const val = px * unitFactor();
+      if (state.unit === 'px') return `${Math.round(val)} px`;
+      return `${val.toFixed(2)} ${state.unit}`;
+    }
+
+    function updateStatus() {
+      if (!state.image) {
+        el.statusDimensions.textContent = "Kein Bild geladen";
+        el.statusSelection.textContent = "Keine Auswahl";
+        el.statusDpi.textContent = `${state.dpi} DPI (${state.unit})`;
+        el.tbSave.disabled = el.tbCrop.disabled = el.tbCopy.disabled = el.tbResize.disabled = true;
+        return;
+      }
+      el.tbSave.disabled = el.tbResize.disabled = false;
+      const wFormatted = formatVal(state.imgWidth);
+      const hFormatted = formatVal(state.imgHeight);
+      el.statusDimensions.textContent = `${wFormatted} × ${hFormatted} (${state.imgWidth}×${state.imgHeight} px)`;
+
+      if (state.selection) {
+        const sw = formatVal(state.selection.w);
+        const sh = formatVal(state.selection.h);
+        el.statusSelection.textContent = `Auswahl: ${sw} × ${sh}`;
+        el.tbCrop.disabled = el.tbCopy.disabled = false;
+      } else {
+        el.statusSelection.textContent = "Keine Auswahl";
+        el.tbCrop.disabled = el.tbCopy.disabled = true;
+      }
+      el.statusDpi.textContent = `${state.dpi} DPI (${state.unit})`;
+      el.unitBtnLabel.textContent = `Einheit (${state.unit})`;
+
+      el.tbUndo.disabled = state.undoStack.length === 0;
+      el.tbRedo.disabled = state.redoStack.length === 0;
+    }
+
+    /* ==========================================================================
+       THEME MANAGEMENT
+       ========================================================================== */
+    function setTheme(t) {
+      state.theme = t;
+      el.html.setAttribute('data-theme', t);
+      localStorage.setItem('pixelstudio_v17_theme', t);
+      if (t === 'dark') {
+        el.themeIconSun.style.display = 'block';
+        el.themeIconMoon.style.display = 'none';
+      } else {
+        el.themeIconSun.style.display = 'none';
+        el.themeIconMoon.style.display = 'block';
+      }
+    }
+
+    el.themeToggleBtn.addEventListener('click', () => {
+      setTheme(state.theme === 'light' ? 'dark' : 'light');
+    });
+
+    const savedTheme = localStorage.getItem('pixelstudio_v17_theme') || 'light';
+    setTheme(savedTheme);
+
+    /* ==========================================================================
+       IMAGE LOADING & UNDO ENGINE
+       ========================================================================== */
+    function pushUndoState() {
+      if (!state.image) return;
+      const ctx = el.mainCanvas.getContext('2d');
+      const imgData = ctx.getImageData(0, 0, state.imgWidth, state.imgHeight);
+      state.undoStack.push({
+        imgData,
+        width: state.imgWidth,
+        height: state.imgHeight
+      });
+      if (state.undoStack.length > state.maxUndo) state.undoStack.shift();
+      state.redoStack = [];
+      updateStatus();
+    }
+
+    function loadImage(src, preserveView = false) {
+      const img = new Image();
+      img.onload = () => {
+        state.image = img;
+        state.imgWidth = img.width;
+        state.imgHeight = img.height;
+        el.mainCanvas.width = img.width;
+        el.mainCanvas.height = img.height;
+        const ctx = el.mainCanvas.getContext('2d');
+        ctx.drawImage(img, 0, 0);
+
+        el.welcomeCard.style.display = 'none';
+        el.canvasContainer.style.display = 'block';
+
+        if (!preserveView) {
+          fitToScreen();
+        } else {
+          updateTransform();
+        }
+        state.selection = null;
+        renderSelectionOverlay();
+        updateStatus();
+      };
+      img.src = src;
+    }
+
+    function loadImageFromCanvas(canvas, preserveView = false) {
+      state.imgWidth = canvas.width;
+      state.imgHeight = canvas.height;
+      el.mainCanvas.width = canvas.width;
+      el.mainCanvas.height = canvas.height;
+      const ctx = el.mainCanvas.getContext('2d');
+      ctx.drawImage(canvas, 0, 0);
+
+      const img = new Image();
+      img.src = el.mainCanvas.toDataURL();
+      state.image = img;
+
+      el.welcomeCard.style.display = 'none';
+      el.canvasContainer.style.display = 'block';
+
+      if (!preserveView) {
+        fitToScreen();
+      } else {
+        updateTransform();
+      }
+      state.selection = null;
+      renderSelectionOverlay();
+      updateStatus();
+    }
+
+    /* ==========================================================================
+       STAGE TRANSFORM, PAN & ZOOM MATH
+       ========================================================================== */
+    function updateTransform() {
+      el.canvasContainer.style.transform = `translate3d(${state.panX}px, ${state.panY}px, 0) scale(${state.zoom})`;
+      el.zoomText.textContent = `${Math.round(state.zoom * 100)}%`;
+      renderSelectionOverlay();
+    }
+
+    function fitToScreen() {
+      if (!state.image) return;
+      const stageRect = el.stage.getBoundingClientRect();
+      const padding = 40;
+      const availW = stageRect.width - padding;
+      const availH = stageRect.height - padding;
+      const scaleW = availW / state.imgWidth;
+      const scaleH = availH / state.imgHeight;
+      state.zoom = Math.min(scaleW, scaleH, 1.0);
+      state.zoom = Math.max(0.05, state.zoom);
+
+      state.panX = (stageRect.width - state.imgWidth * state.zoom) / 2;
+      state.panY = (stageRect.height - state.imgHeight * state.zoom) / 2;
+      updateTransform();
+    }
+
+    function zoomAtPoint(targetZoom, screenX, screenY) {
+      targetZoom = Math.min(Math.max(0.05, targetZoom), 15.0);
+      const stageRect = el.stage.getBoundingClientRect();
+      const relX = screenX - stageRect.left;
+      const relY = screenY - stageRect.top;
+
+      const imgX = (relX - state.panX) / state.zoom;
+      const imgY = (relY - state.panY) / state.zoom;
+
+      state.zoom = targetZoom;
+      state.panX = relX - imgX * state.zoom;
+      state.panY = relY - imgY * state.zoom;
+      updateTransform();
+    }
+
+    // Floating Zoom Controls (Stopping propagation)
+    const stopProp = (e) => e.stopPropagation();
+    ['pointerdown', 'mousedown', 'touchstart', 'click'].forEach(evt => {
+      document.getElementById('zoomBar').addEventListener(evt, stopProp);
+    });
+
+    el.zoomOutBtn.addEventListener('click', () => {
+      const stageRect = el.stage.getBoundingClientRect();
+      zoomAtPoint(state.zoom / 1.25, stageRect.width / 2 + stageRect.left, stageRect.height / 2 + stageRect.top);
+    });
+
+    el.zoomInBtn.addEventListener('click', () => {
+      const stageRect = el.stage.getBoundingClientRect();
+      zoomAtPoint(state.zoom * 1.25, stageRect.width / 2 + stageRect.left, stageRect.height / 2 + stageRect.top);
+    });
+
+    el.zoomText.addEventListener('click', () => {
+      const stageRect = el.stage.getBoundingClientRect();
+      zoomAtPoint(1.0, stageRect.width / 2 + stageRect.left, stageRect.height / 2 + stageRect.top);
+    });
+
+    el.zoomFitBtn.addEventListener('click', fitToScreen);
+
+    // Mouse Wheel Zoom
+    el.stage.addEventListener('wheel', (e) => {
+      e.preventDefault();
+      const delta = e.deltaY > 0 ? 0.85 : 1.18;
+      zoomAtPoint(state.zoom * delta, e.clientX, e.clientY);
+    }, { passive: false });
+
+    // Touch Pinch & Pan Engine
+    let touchState = {
+      is2Finger: false,
+      startDist: 0,
+      startZoom: 1,
+      startCenter: { x: 0, y: 0 },
+      startPan: { x: 0, y: 0 },
+      is1FingerPan: false,
+      startPt: { x: 0, y: 0 }
+    };
+
+    el.stage.addEventListener('touchstart', (e) => {
+      if (e.touches.length === 2) {
+        touchState.is2Finger = true;
+        const t1 = e.touches[0];
+        const t2 = e.touches[1];
+        touchState.startDist = Math.hypot(t2.clientX - t1.clientX, t2.clientY - t1.clientY);
+        touchState.startZoom = state.zoom;
+        touchState.startCenter = {
+          x: (t1.clientX + t2.clientX) / 2,
+          y: (t1.clientY + t2.clientY) / 2
+        };
+        touchState.startPan = { x: state.panX, y: state.panY };
+      } else if (e.touches.length === 1 && state.activeMode === 'pan') {
+        touchState.is1FingerPan = true;
+        touchState.startPt = { x: e.touches[0].clientX, y: e.touches[0].clientY };
+        touchState.startPan = { x: state.panX, y: state.panY };
+      }
+    }, { passive: true });
+
+    el.stage.addEventListener('touchmove', (e) => {
+      if (touchState.is2Finger && e.touches.length === 2) {
+        const t1 = e.touches[0];
+        const t2 = e.touches[1];
+        const dist = Math.hypot(t2.clientX - t1.clientX, t2.clientY - t1.clientY);
+        const factor = dist / touchState.startDist;
+        const targetZoom = Math.min(Math.max(0.05, touchState.startZoom * factor), 15.0);
+
+        const currentCenter = {
+          x: (t1.clientX + t2.clientX) / 2,
+          y: (t1.clientY + t2.clientY) / 2
+        };
+
+        const stageRect = el.stage.getBoundingClientRect();
+        const imgX = (touchState.startCenter.x - stageRect.left - touchState.startPan.x) / touchState.startZoom;
+        const imgY = (touchState.startCenter.y - stageRect.top - touchState.startPan.y) / touchState.startZoom;
+
+        state.zoom = targetZoom;
+        state.panX = (currentCenter.x - stageRect.left) - imgX * state.zoom;
+        state.panY = (currentCenter.y - stageRect.top) - imgY * state.zoom;
+        updateTransform();
+      } else if (touchState.is1FingerPan && e.touches.length === 1) {
+        const dx = e.touches[0].clientX - touchState.startPt.x;
+        const dy = e.touches[0].clientY - touchState.startPt.y;
+        state.panX = touchState.startPan.x + dx;
+        state.panY = touchState.startPan.y + dy;
+        updateTransform();
+      }
+    }, { passive: true });
+
+    el.stage.addEventListener('touchend', (e) => {
+      if (e.touches.length < 2) touchState.is2Finger = false;
+      if (e.touches.length === 0) touchState.is1FingerPan = false;
+    });
+
+    /* ==========================================================================
+       CAD VIEWFINDER SELECTION OVERLAY & INTERACTION
+       ========================================================================== */
+    function imgToScreen(x, y) {
+      const stageRect = el.stage.getBoundingClientRect();
+      return {
+        x: stageRect.left + state.panX + x * state.zoom,
+        y: stageRect.top + state.panY + y * state.zoom
+      };
+    }
+
+    function screenToImg(sx, sy) {
+      const stageRect = el.stage.getBoundingClientRect();
+      return {
+        x: (sx - stageRect.left - state.panX) / state.zoom,
+        y: (sy - stageRect.top - state.panY) / state.zoom
+      };
+    }
+
+    function renderSelectionOverlay() {
+      if (!state.image || !state.selection) {
+        el.selectionOverlay.style.display = 'none';
+        updateStatus();
+        return;
+      }
+      el.selectionOverlay.style.display = 'block';
+
+      const stageRect = el.stage.getBoundingClientRect();
+      const p1 = imgToScreen(state.selection.x, state.selection.y);
+      const p2 = imgToScreen(state.selection.x + state.selection.w, state.selection.y + state.selection.h);
+
+      const left = Math.min(p1.x, p2.x) - stageRect.left;
+      const top = Math.min(p1.y, p2.y) - stageRect.top;
+      const width = Math.abs(p2.x - p1.x);
+      const height = Math.abs(p2.y - p1.y);
+
+      // Frame
+      el.selFrame.style.left = `${left}px`;
+      el.selFrame.style.top = `${top}px`;
+      el.selFrame.style.width = `${width}px`;
+      el.selFrame.style.height = `${height}px`;
+
+      // Scrim panels
+      el.scrimTop.style.cssText = `top:0; left:0; width:100%; height:${Math.max(0, top)}px;`;
+      el.scrimBottom.style.cssText = `top:${top + height}px; left:0; width:100%; height:${Math.max(0, stageRect.height - (top + height))}px;`;
+      el.scrimLeft.style.cssText = `top:${top}px; left:0; width:${Math.max(0, left)}px; height:${height}px;`;
+      el.scrimRight.style.cssText = `top:${top}px; left:${left + width}px; width:${Math.max(0, stageRect.width - (left + width))}px; height:${height}px;`;
+
+      // HUD Badge
+      const swFormatted = formatVal(state.selection.w);
+      const shFormatted = formatVal(state.selection.h);
+      const xFormatted = formatVal(state.selection.x);
+      const yFormatted = formatVal(state.selection.y);
+      el.selHud.textContent = `${swFormatted} × ${shFormatted} | X:${xFormatted} Y:${yFormatted}`;
+
+      // Handle positions
+      const handles = el.selectionOverlay.querySelectorAll('.handle-touch-target');
+      handles.forEach(h => {
+        const type = h.getAttribute('data-handle');
+        let hx = left, hy = top;
+        if (type.includes('e')) hx = left + width;
+        else if (!type.includes('w')) hx = left + width / 2;
+
+        if (type.includes('s')) hy = top + height;
+        else if (!type.includes('n')) hy = top + height / 2;
+
+        h.style.left = `${hx}px`;
+        h.style.top = `${hy}px`;
+      });
+
+      updateStatus();
+    }
+
+    // Pointer-based Selection Dragging / Resizing Engine
+    let stagePointerState = {
+      isDown: false,
+      mode: null, // 'create', 'move', 'resize'
+      handle: null,
+      startScreen: { x: 0, y: 0 },
+      startImgPt: { x: 0, y: 0 },
+      startSel: null
+    };
+
+    el.stage.addEventListener('pointerdown', (e) => {
+      if (!state.image || e.button !== 0) return;
+
+      // Pan mode active
+      if (state.activeMode === 'pan') {
+        stagePointerState.isDown = true;
+        stagePointerState.mode = 'pan';
+        stagePointerState.startScreen = { x: e.clientX, y: e.clientY };
+        stagePointerState.startPan = { x: state.panX, y: state.panY };
+        el.stage.setPointerCapture(e.pointerId);
+        return;
+      }
+
+      // Check handle hit
+      const handleEl = e.target.closest('.handle-touch-target');
+      if (handleEl && state.selection) {
+        stagePointerState.isDown = true;
+        stagePointerState.mode = 'resize';
+        stagePointerState.handle = handleEl.getAttribute('data-handle');
+        stagePointerState.startScreen = { x: e.clientX, y: e.clientY };
+        stagePointerState.startSel = { ...state.selection };
+        el.stage.setPointerCapture(e.pointerId);
+        e.stopPropagation();
+        return;
+      }
+
+      const imgPt = screenToImg(e.clientX, e.clientY);
+
+      // Check inside selection move
+      if (state.selection &&
+          imgPt.x >= state.selection.x && imgPt.x <= state.selection.x + state.selection.w &&
+          imgPt.y >= state.selection.y && imgPt.y <= state.selection.y + state.selection.h) {
+        stagePointerState.isDown = true;
+        stagePointerState.mode = 'move';
+        stagePointerState.startImgPt = imgPt;
+        stagePointerState.startSel = { ...state.selection };
+        el.stage.setPointerCapture(e.pointerId);
+        e.stopPropagation();
+        return;
+      }
+
+      // Create new selection
+      if (imgPt.x >= 0 && imgPt.x <= state.imgWidth && imgPt.y >= 0 && imgPt.y <= state.imgHeight) {
+        stagePointerState.isDown = true;
+        stagePointerState.mode = 'create';
+        stagePointerState.startImgPt = imgPt;
+        state.selection = { x: Math.round(imgPt.x), y: Math.round(imgPt.y), w: 0, h: 0 };
+        renderSelectionOverlay();
+        el.stage.setPointerCapture(e.pointerId);
+      } else {
+        // Click outside clears selection
+        state.selection = null;
+        renderSelectionOverlay();
+      }
+    });
+
+    el.stage.addEventListener('pointermove', (e) => {
+      if (!stagePointerState.isDown) return;
+
+      if (stagePointerState.mode === 'pan') {
+        const dx = e.clientX - stagePointerState.startScreen.x;
+        const dy = e.clientY - stagePointerState.startScreen.y;
+        state.panX = stagePointerState.startPan.x + dx;
+        state.panY = stagePointerState.startPan.y + dy;
+        updateTransform();
+        return;
+      }
+
+      const currentImgPt = screenToImg(e.clientX, e.clientY);
+
+      if (stagePointerState.mode === 'create') {
+        let x1 = Math.max(0, Math.min(state.imgWidth, stagePointerState.startImgPt.x));
+        let y1 = Math.max(0, Math.min(state.imgHeight, stagePointerState.startImgPt.y));
+        let x2 = Math.max(0, Math.min(state.imgWidth, currentImgPt.x));
+        let y2 = Math.max(0, Math.min(state.imgHeight, currentImgPt.y));
+
+        state.selection = {
+          x: Math.round(Math.min(x1, x2)),
+          y: Math.round(Math.min(y1, y2)),
+          w: Math.round(Math.abs(x2 - x1)),
+          h: Math.round(Math.abs(y2 - y1))
+        };
+        renderSelectionOverlay();
+      } else if (stagePointerState.mode === 'move') {
+        const dx = currentImgPt.x - stagePointerState.startImgPt.x;
+        const dy = currentImgPt.y - stagePointerState.startImgPt.y;
+        let newX = Math.round(stagePointerState.startSel.x + dx);
+        let newY = Math.round(stagePointerState.startSel.y + dy);
+
+        // Clamp to image bounds
+        newX = Math.max(0, Math.min(state.imgWidth - stagePointerState.startSel.w, newX));
+        newY = Math.max(0, Math.min(state.imgHeight - stagePointerState.startSel.h, newY));
+
+        state.selection = {
+          x: newX,
+          y: newY,
+          w: stagePointerState.startSel.w,
+          h: stagePointerState.startSel.h
+        };
+        renderSelectionOverlay();
+      } else if (stagePointerState.mode === 'resize') {
+        const h = stagePointerState.handle;
+        let s = { ...stagePointerState.startSel };
+        let right = s.x + s.w;
+        let bottom = s.y + s.h;
+
+        let curX = Math.max(0, Math.min(state.imgWidth, currentImgPt.x));
+        let curY = Math.max(0, Math.min(state.imgHeight, currentImgPt.y));
+
+        if (h.includes('w')) s.x = Math.min(curX, right - 2);
+        if (h.includes('e')) right = Math.max(curX, s.x + 2);
+        if (h.includes('n')) s.y = Math.min(curY, bottom - 2);
+        if (h.includes('s')) bottom = Math.max(curY, s.y + 2);
+
+        s.w = Math.round(right - s.x);
+        s.h = Math.round(bottom - s.y);
+        s.x = Math.round(s.x);
+        s.y = Math.round(s.y);
+
+        state.selection = s;
+        renderSelectionOverlay();
+      }
+    });
+
+    el.stage.addEventListener('pointerup', (e) => {
+      if (stagePointerState.isDown) {
+        stagePointerState.isDown = false;
+        try { el.stage.releasePointerCapture(e.pointerId); } catch(err){}
+        if (state.selection && (state.selection.w < 3 || state.selection.h < 3)) {
+          state.selection = null;
+          renderSelectionOverlay();
+        }
+      }
+    });
+
+    /* ==========================================================================
+       TOOLBAR & MODAL ACTIONS (CROP, RESIZE, COPY, PASTE, UNDO)
+       ========================================================================== */
+    // Mode Switching
+    el.tbModeSelect.addEventListener('click', () => {
+      state.activeMode = 'select';
+      el.tbModeSelect.classList.add('active');
+      el.tbModePan.classList.remove('active');
+    });
+
+    el.tbModePan.addEventListener('click', () => {
+      state.activeMode = 'pan';
+      el.tbModePan.classList.add('active');
+      el.tbModeSelect.classList.remove('active');
+    });
+
+    // File Open
+    const openFilePicker = () => el.fileInput.click();
+    el.tbOpen.addEventListener('click', openFilePicker);
+    el.btnWelcomeOpen.addEventListener('click', openFilePicker);
+
+    el.fileInput.addEventListener('change', (e) => {
+      if (e.target.files && e.target.files[0]) {
+        const file = e.target.files[0];
+        if (isPdfFile(file)) {
+          importPdfFile(file);
+        } else {
+          const reader = new FileReader();
+          reader.onload = (evt) => loadImage(evt.target.result);
+          reader.readAsDataURL(file);
+        }
+      }
+      // Reset so that the same file can be opened again
+      e.target.value = '';
+    });
+
+    /* ==========================================================================
+       PDF IMPORT (FIRST PAGE, RENDERED AS IMAGE)
+       pdf.js is loaded on demand from a CDN the first time a PDF is opened,
+       so the rest of the app keeps working offline without any dependency.
+       ========================================================================== */
+    const PDFJS_VERSION = '6.5.438';
+    const PDFJS_CDN_BASES = [
+      `https://cdn.jsdelivr.net/npm/pdfjs-dist@${PDFJS_VERSION}/legacy/build/`,
+      `https://unpkg.com/pdfjs-dist@${PDFJS_VERSION}/legacy/build/`
+    ];
+    const PDF_MAX_SIDE = 8000;        // px, longest side of the rendered page
+    const PDF_MAX_PIXELS = 40000000;  // px, total pixel budget of the rendered page
+    let pdfjsLibPromise = null;
+    let pdfImportBusy = false;
+
+    function loadPdfJs() {
+      if (!pdfjsLibPromise) {
+        pdfjsLibPromise = (async () => {
+          let lastError = null;
+          for (const base of PDFJS_CDN_BASES) {
+            try {
+              const lib = await import(base + 'pdf.min.mjs');
+              lib.GlobalWorkerOptions.workerSrc = base + 'pdf.worker.min.mjs';
+              return lib;
+            } catch (err) {
+              lastError = err;
+            }
+          }
+          throw lastError || new Error('pdf.js could not be loaded');
+        })();
+        // Allow a retry later (e.g. after the connection is back)
+        pdfjsLibPromise.catch(() => { pdfjsLibPromise = null; });
+      }
+      return pdfjsLibPromise;
+    }
+
+    function isPdfFile(file) {
+      return !!file && (file.type === 'application/pdf' || /\.pdf$/i.test(file.name || ''));
+    }
+
+    async function importPdfFile(file) {
+      if (pdfImportBusy) return;
+      pdfImportBusy = true;
+      showToast('PDF wird geladen …');
+
+      let pdfjsLib;
+      try {
+        pdfjsLib = await loadPdfJs();
+      } catch (err) {
+        console.error(err);
+        showToast('PDF-Modul konnte nicht geladen werden (Internetverbindung nötig)');
+        pdfImportBusy = false;
+        return;
+      }
+
+      let loadingTask = null;
+      try {
+        const data = new Uint8Array(await file.arrayBuffer());
+        loadingTask = pdfjsLib.getDocument({ data });
+        const pdf = await loadingTask.promise;
+        const page = await pdf.getPage(1);
+
+        // PDF units are points (72 per inch): render at the document DPI so that
+        // the page keeps its real size in cm/mm, within a safe canvas size.
+        const base = page.getViewport({ scale: 1 });
+        const scale = Math.min(
+          state.dpi / 72,
+          PDF_MAX_SIDE / Math.max(base.width, base.height),
+          Math.sqrt(PDF_MAX_PIXELS / (base.width * base.height))
+        );
+        const viewport = page.getViewport({ scale });
+
+        const canvas = document.createElement('canvas');
+        canvas.width = Math.max(1, Math.floor(viewport.width));
+        canvas.height = Math.max(1, Math.floor(viewport.height));
+        // Rendering with { canvas } uses an opaque context with a white page background
+        await page.render({ canvas, viewport }).promise;
+
+        loadImageFromCanvas(canvas);
+        showToast(pdf.numPages > 1
+          ? `PDF importiert (Seite 1 von ${pdf.numPages})`
+          : 'PDF importiert');
+      } catch (err) {
+        console.error(err);
+        if (err && err.name === 'PasswordException') {
+          showToast('PDF ist passwortgeschützt und kann nicht geöffnet werden');
+        } else {
+          showToast('PDF konnte nicht gelesen werden');
+        }
+      } finally {
+        pdfImportBusy = false;
+        if (loadingTask) loadingTask.destroy().catch(() => {});
+      }
+    }
+
+    // Drag & Drop
+    el.stage.addEventListener('dragover', (e) => {
+      e.preventDefault();
+      el.welcomeCard.classList.add('drag-over');
+    });
+    el.stage.addEventListener('dragleave', () => el.welcomeCard.classList.remove('drag-over'));
+    el.stage.addEventListener('drop', (e) => {
+      e.preventDefault();
+      el.welcomeCard.classList.remove('drag-over');
+      if (e.dataTransfer.files && e.dataTransfer.files[0]) {
+        const file = e.dataTransfer.files[0];
+        if (isPdfFile(file)) {
+          importPdfFile(file);
+        } else if (file.type.startsWith('image/')) {
+          const reader = new FileReader();
+          reader.onload = (evt) => loadImage(evt.target.result);
+          reader.readAsDataURL(file);
+        }
+      }
+    });
+
+    // Crop Action
+    el.tbCrop.addEventListener('click', () => {
+      if (!state.image || !state.selection || state.selection.w <= 0 || state.selection.h <= 0) return;
+      pushUndoState();
+
+      const { x, y, w, h } = state.selection;
+      const cropCanvas = document.createElement('canvas');
+      cropCanvas.width = w;
+      cropCanvas.height = h;
+      const ctx = cropCanvas.getContext('2d');
+      ctx.drawImage(el.mainCanvas, x, y, w, h, 0, 0, w, h);
+
+      // Preserve visual position if fits
+      const pTopLeft = imgToScreen(x, y);
+      loadImageFromCanvas(cropCanvas, true);
+
+      const stageRect = el.stage.getBoundingClientRect();
+      state.panX = pTopLeft.x - stageRect.left;
+      state.panY = pTopLeft.y - stageRect.top;
+      updateTransform();
+      showToast("Bild zugeschnitten");
+    });
+
+    // Copy Action
+    function copySelectionToClipboard() {
+      if (!state.image || !state.selection) return;
+      const { x, y, w, h } = state.selection;
+      const tempCanvas = document.createElement('canvas');
+      tempCanvas.width = w;
+      tempCanvas.height = h;
+      tempCanvas.getContext('2d').drawImage(el.mainCanvas, x, y, w, h, 0, 0, w, h);
+
+      tempCanvas.toBlob((blob) => {
+        if (navigator.clipboard && navigator.clipboard.write) {
+          navigator.clipboard.write([new ClipboardItem({ 'image/png': blob })])
+            .then(() => showToast("Auswahl kopiert!"))
+            .catch(() => showToast("Kopieren nicht erlaubt"));
+        } else {
+          showToast("Zwischenablage nicht unterstützt");
+        }
+      });
+    }
+    el.tbCopy.addEventListener('click', copySelectionToClipboard);
+
+    // Paste Action
+    function pasteFromClipboard() {
+      if (navigator.clipboard && navigator.clipboard.read) {
+        navigator.clipboard.read().then(items => {
+          for (const item of items) {
+            for (const type of item.types) {
+              if (type.startsWith('image/')) {
+                item.getType(type).then(blob => {
+                  const reader = new FileReader();
+                  reader.onload = (e) => loadImage(e.target.result);
+                  reader.readAsDataURL(blob);
+                });
+                return;
+              }
+            }
+          }
+          openModal(el.modalClipboard);
+        }).catch(() => openModal(el.modalClipboard));
+      } else {
+        openModal(el.modalClipboard);
+      }
+    }
+    el.tbPaste.addEventListener('click', pasteFromClipboard);
+    el.btnWelcomePaste.addEventListener('click', pasteFromClipboard);
+
+    el.clipboardPasteBox.addEventListener('paste', (e) => {
+      const items = (e.clipboardData || e.originalEvent.clipboardData).items;
+      for (const item of items) {
+        if (item.type.indexOf('image') === 0) {
+          const blob = item.getAsFile();
+          const reader = new FileReader();
+          reader.onload = (evt) => {
+            closeModal(el.modalClipboard);
+            loadImage(evt.target.result);
+          };
+          reader.readAsDataURL(blob);
+          return;
+        }
+      }
+    });
+
+    // Undo / Redo
+    el.tbUndo.addEventListener('click', () => {
+      if (state.undoStack.length === 0) return;
+      const ctx = el.mainCanvas.getContext('2d');
+      state.redoStack.push({
+        imgData: ctx.getImageData(0, 0, state.imgWidth, state.imgHeight),
+        width: state.imgWidth,
+        height: state.imgHeight
+      });
+      const last = state.undoStack.pop();
+      state.imgWidth = last.width;
+      state.imgHeight = last.height;
+      el.mainCanvas.width = last.width;
+      el.mainCanvas.height = last.height;
+      ctx.putImageData(last.imgData, 0, 0);
+
+      const img = new Image();
+      img.src = el.mainCanvas.toDataURL();
+      state.image = img;
+      state.selection = null;
+      renderSelectionOverlay();
+      updateStatus();
+    });
+
+    el.tbRedo.addEventListener('click', () => {
+      if (state.redoStack.length === 0) return;
+      const ctx = el.mainCanvas.getContext('2d');
+      state.undoStack.push({
+        imgData: ctx.getImageData(0, 0, state.imgWidth, state.imgHeight),
+        width: state.imgWidth,
+        height: state.imgHeight
+      });
+      const next = state.redoStack.pop();
+      state.imgWidth = next.width;
+      state.imgHeight = next.height;
+      el.mainCanvas.width = next.width;
+      el.mainCanvas.height = next.height;
+      ctx.putImageData(next.imgData, 0, 0);
+
+      const img = new Image();
+      img.src = el.mainCanvas.toDataURL();
+      state.image = img;
+      state.selection = null;
+      renderSelectionOverlay();
+      updateStatus();
+    });
+
+    // Generic Modal Management
+    function openModal(modal) { modal.classList.add('active'); }
+    function closeModal(modal) { modal.classList.remove('active'); }
+
+    document.querySelectorAll('[data-close]').forEach(b => {
+      b.addEventListener('click', () => {
+        const id = b.getAttribute('data-close');
+        closeModal(document.getElementById(id));
+      });
+    });
+
+    // Units Modal
+    el.tbUnit.addEventListener('click', () => {
+      el.unitSelect.value = state.unit;
+      el.dpiInput.value = state.dpi;
+      openModal(el.modalUnits);
+    });
+
+    el.unitSelect.addEventListener('change', (e) => {
+      state.unit = e.target.value;
+      updateStatus();
+      renderSelectionOverlay();
+    });
+
+    el.dpiInput.addEventListener('input', (e) => {
+      state.dpi = parseInt(e.target.value) || 300;
+      updateStatus();
+      renderSelectionOverlay();
+    });
+
+    document.querySelectorAll('.dpi-preset').forEach(b => {
+      b.addEventListener('click', () => {
+        state.dpi = parseInt(b.getAttribute('data-dpi'));
+        el.dpiInput.value = state.dpi;
+        updateStatus();
+        renderSelectionOverlay();
+      });
+    });
+
+    // Resize Modal
+    el.tbResize.addEventListener('click', () => {
+      if (!state.image) return;
+      resizeAspect = state.imgWidth / state.imgHeight;
+      document.querySelectorAll('.lbl-unit').forEach(l => l.textContent = state.unit);
+      
+      const factor = unitFactor();
+      el.resizeWidth.value = (state.imgWidth * factor).toFixed(state.unit === 'px' ? 0 : 2);
+      el.resizeHeight.value = (state.imgHeight * factor).toFixed(state.unit === 'px' ? 0 : 2);
+      updateResizePxReadout();
+      openModal(el.modalResize);
+    });
+
+    function updateResizePxReadout() {
+      const factor = unitFactor();
+      const wVal = parseFloat(el.resizeWidth.value) || 0;
+      const hVal = parseFloat(el.resizeHeight.value) || 0;
+      const pxW = Math.round(wVal / factor);
+      const pxH = Math.round(hVal / factor);
+      el.resizePxReadout.textContent = `Ergebnis: ${pxW} × ${pxH} Pixel`;
+    }
+
+    el.resizeWidth.addEventListener('input', () => {
+      if (lockAspectRatio && resizeAspect) {
+        const factor = unitFactor();
+        const wVal = parseFloat(el.resizeWidth.value) || 0;
+        const pxW = wVal / factor;
+        const pxH = pxW / resizeAspect;
+        el.resizeHeight.value = (pxH * factor).toFixed(state.unit === 'px' ? 0 : 2);
+      }
+      updateResizePxReadout();
+    });
+
+    el.resizeHeight.addEventListener('input', () => {
+      if (lockAspectRatio && resizeAspect) {
+        const factor = unitFactor();
+        const hVal = parseFloat(el.resizeHeight.value) || 0;
+        const pxH = hVal / factor;
+        const pxW = pxH * resizeAspect;
+        el.resizeWidth.value = (pxW * factor).toFixed(state.unit === 'px' ? 0 : 2);
+      }
+      updateResizePxReadout();
+    });
+
+    el.btnLockAspect.addEventListener('click', () => {
+      lockAspectRatio = !lockAspectRatio;
+      el.btnLockAspect.style.opacity = lockAspectRatio ? '1' : '0.4';
+    });
+
+    document.querySelectorAll('.resize-preset').forEach(b => {
+      b.addEventListener('click', () => {
+        const scale = parseFloat(b.getAttribute('data-scale'));
+        const factor = unitFactor();
+        const pxW = Math.round(state.imgWidth * scale);
+        const pxH = Math.round(state.imgHeight * scale);
+        el.resizeWidth.value = (pxW * factor).toFixed(state.unit === 'px' ? 0 : 2);
+        el.resizeHeight.value = (pxH * factor).toFixed(state.unit === 'px' ? 0 : 2);
+        updateResizePxReadout();
+      });
+    });
+
+    el.btnApplyResize.addEventListener('click', () => {
+      const factor = unitFactor();
+      const targetW = Math.round((parseFloat(el.resizeWidth.value) || 0) / factor);
+      const targetH = Math.round((parseFloat(el.resizeHeight.value) || 0) / factor);
+
+      if (targetW <= 0 || targetH <= 0) return;
+      pushUndoState();
+
+      const resizeCanvas = document.createElement('canvas');
+      resizeCanvas.width = targetW;
+      resizeCanvas.height = targetH;
+      const ctx = resizeCanvas.getContext('2d');
+      ctx.drawImage(el.mainCanvas, 0, 0, targetW, targetH);
+
+      closeModal(el.modalResize);
+      loadImageFromCanvas(resizeCanvas, false);
+      showToast("Bildgröße geändert");
+    });
+
+    // Export Modal
+    el.tbSave.addEventListener('click', () => {
+      if (!state.image) return;
+      openModal(el.modalExport);
+    });
+
+    el.exportFormat.addEventListener('change', (e) => {
+      el.jpgQualityGroup.style.display = (e.target.value === 'jpg') ? 'flex' : 'none';
+    });
+
+    el.jpgQualitySlider.addEventListener('input', (e) => {
+      el.jpgQualValue.textContent = `${e.target.value}%`;
+    });
+
+    el.btnConfirmExport.addEventListener('click', () => {
+      const format = el.exportFormat.value;
+      const fname = (el.exportFilename.value.trim() || 'pixelstudio_bild') + '.' + (format === 'jpg' ? 'jpg' : format);
+
+      if (format === 'png') {
+        saveBlob(el.mainCanvas.toDataURL('image/png'), fname);
+      } else if (format === 'jpg') {
+        const qual = parseInt(el.jpgQualitySlider.value) / 100;
+        // Create canvas with white background for JPG
+        const jpgCanvas = document.createElement('canvas');
+        jpgCanvas.width = state.imgWidth;
+        jpgCanvas.height = state.imgHeight;
+        const ctx = jpgCanvas.getContext('2d');
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(0, 0, state.imgWidth, state.imgHeight);
+        ctx.drawImage(el.mainCanvas, 0, 0);
+        saveBlob(jpgCanvas.toDataURL('image/jpeg', qual), fname);
+      } else if (format === 'bmp') {
+        const bmpBlob = createBMPBlob(el.mainCanvas);
+        const url = URL.createObjectURL(bmpBlob);
+        saveBlob(url, fname);
+      } else if (format === 'gif') {
+        const gifBlob = createGIFBlob(el.mainCanvas);
+        const url = URL.createObjectURL(gifBlob);
+        saveBlob(url, fname);
+      }
+      closeModal(el.modalExport);
+    });
+
+    function saveBlob(dataUrlOrObjectUrl, filename) {
+      const a = document.createElement('a');
+      a.href = dataUrlOrObjectUrl;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      showToast(`Gespeichert: ${filename}`);
+    }
+
+    /* ==========================================================================
+       PURE-JS PURE ENCODERS (24-BIT BMP & 256-COLOR GIF)
+       ========================================================================== */
+    function createBMPBlob(canvas) {
+      const w = canvas.width;
+      const h = canvas.height;
+      const ctx = canvas.getContext('2d');
+      const imgData = ctx.getImageData(0, 0, w, h).data;
+
+      const rowSize = Math.floor((24 * w + 31) / 32) * 4;
+      const pixelArraySize = rowSize * h;
+      const fileSize = 54 + pixelArraySize;
+
+      const buffer = new ArrayBuffer(fileSize);
+      const view = new DataView(buffer);
+
+      // Header 'BM'
+      view.setUint8(0, 0x42);
+      view.setUint8(1, 0x4D);
+      view.setUint32(2, fileSize, true);
+      view.setUint32(6, 0, true);
+      view.setUint32(10, 54, true);
+
+      // DIB Header (BITMAPINFOHEADER)
+      view.setUint32(14, 40, true);
+      view.setInt32(18, w, true);
+      view.setInt32(22, h, true); // Bottom-up BMP
+      view.setUint16(26, 1, true);
+      view.setUint16(28, 24, true); // 24-bit
+      view.setUint32(30, 0, true);
+      view.setUint32(34, pixelArraySize, true);
+      view.setInt32(38, 2835, true); // ~72 DPI
+      view.setInt32(42, 2835, true);
+      view.setUint32(46, 0, true);
+      view.setUint32(50, 0, true);
+
+      // Pixels bottom-to-top
+      let offset = 54;
+      for (let y = h - 1; y >= 0; y--) {
+        for (let x = 0; x < w; x++) {
+          const idx = (y * w + x) * 4;
+          view.setUint8(offset++, imgData[idx + 2]); // B
+          view.setUint8(offset++, imgData[idx + 1]); // G
+          view.setUint8(offset++, imgData[idx]);     // R
+        }
+        // Row padding
+        for (let p = 0; p < rowSize - (w * 3); p++) {
+          view.setUint8(offset++, 0);
+        }
+      }
+      return new Blob([buffer], { type: 'image/bmp' });
+    }
+
+    function createGIFBlob(canvas) {
+      // Pure JS GIF Quantizer + LZW Encoder
+      const w = canvas.width;
+      const h = canvas.height;
+      const ctx = canvas.getContext('2d');
+      const imgData = ctx.getImageData(0, 0, w, h).data;
+
+      // 1. Build 256-color palette via uniform 6x6x7 grid + grayscale map
+      const palette = [];
+      for (let r = 0; r < 6; r++) {
+        for (let g = 0; g < 6; g++) {
+          for (let b = 0; b < 7; b++) {
+            palette.push([Math.round(r * 51), Math.round(g * 51), Math.round(b * 42.5)]);
+          }
+        }
+      }
+      while (palette.length < 256) palette.push([0, 0, 0]);
+
+      // Map pixels to palette indices
+      const indexedPixels = new Uint8Array(w * h);
+      for (let i = 0; i < w * h; i++) {
+        const r = imgData[i * 4];
+        const g = imgData[i * 4 + 1];
+        const b = imgData[i * 4 + 2];
+        const ri = Math.min(5, Math.floor(r / 51));
+        const gi = Math.min(5, Math.floor(g / 51));
+        const bi = Math.min(6, Math.floor(b / 42.5));
+        indexedPixels[i] = ri * 42 + gi * 7 + bi;
+      }
+
+      // LZW Compressor
+      const bytes = [];
+      const writeByte = (b) => bytes.push(b & 0xFF);
+      const writeWord = (w) => { bytes.push(w & 0xFF); bytes.push((w >> 8) & 0xFF); };
+
+      // Header
+      writeByte(0x47); writeByte(0x49); writeByte(0x46); // GIF
+      writeByte(0x38); writeByte(0x39); writeByte(0x61); // 89a
+
+      // Logical Screen Descriptor
+      writeWord(w); writeWord(h);
+      writeByte(0xF7); // Global color table, 8-bit (256 colors)
+      writeByte(0);    // Background color
+      writeByte(0);    // Pixel aspect ratio
+
+      // Global Color Table
+      for (let i = 0; i < 256; i++) {
+        writeByte(palette[i][0]);
+        writeByte(palette[i][1]);
+        writeByte(palette[i][2]);
+      }
+
+      // Image Descriptor
+      writeByte(0x2C);
+      writeWord(0); writeWord(0); // Left, Top
+      writeWord(w); writeWord(h);
+      writeByte(0); // Local color table flag = 0
+
+      // LZW Minimum Code Size = 8
+      const minCodeSize = 8;
+      writeByte(minCodeSize);
+
+      // LZW Compression Loop
+      const clearCode = 1 << minCodeSize; // 256
+      const eofCode = clearCode + 1;      // 257
+
+      let codeSize = minCodeSize + 1;
+      let nextCode = eofCode + 1;
+      let dict = new Map();
+
+      let bitBuffer = 0;
+      let bitCount = 0;
+      let packet = [];
+
+      const outputCode = (code) => {
+        bitBuffer |= (code << bitCount);
+        bitCount += codeSize;
+        while (bitCount >= 8) {
+          packet.push(bitBuffer & 0xFF);
+          bitBuffer >>= 8;
+          bitCount -= 8;
+          if (packet.length === 255) {
+            writeByte(255);
+            for (let b of packet) writeByte(b);
+            packet = [];
+          }
+        }
+      };
+
+      const resetDict = () => {
+        dict.clear();
+        codeSize = minCodeSize + 1;
+        nextCode = eofCode + 1;
+      };
+
+      outputCode(clearCode);
+      resetDict();
+
+      let currentPrefix = indexedPixels[0];
+      for (let i = 1; i < indexedPixels.length; i++) {
+        const k = indexedPixels[i];
+        const key = (currentPrefix << 16) | k;
+        if (dict.has(key)) {
+          currentPrefix = dict.get(key);
+        } else {
+          outputCode(currentPrefix);
+          if (nextCode < 4096) {
+            dict.set(key, nextCode++);
+            if (nextCode === (1 << codeSize) + 1 && codeSize < 12) {
+              codeSize++;
+            }
+          } else {
+            outputCode(clearCode);
+            resetDict();
+          }
+          currentPrefix = k;
+        }
+      }
+      outputCode(currentPrefix);
+      outputCode(eofCode);
+
+      // Flush remaining bits
+      if (bitCount > 0) {
+        packet.push(bitBuffer & 0xFF);
+      }
+      if (packet.length > 0) {
+        writeByte(packet.length);
+        for (let b of packet) writeByte(b);
+      }
+      writeByte(0); // Block terminator
+      writeByte(0x3B); // GIF Trailer
+
+      return new Blob([new Uint8Array(bytes)], { type: 'image/gif' });
+    }
+
+    /* ==========================================================================
+       9. UPGRADED INTEGRATED DOCUMENT SCANNER SYSTEM (EXACT SPECIFICATION)
+       ========================================================================== */
+    const scanState = {
+      step: 1, // 1, 2, 3
+      stream: null,
+      photoImage: null,  // HTMLImageElement or Canvas of captured image
+      corners: [],       // 4 points [{x,y}, {x,y}, {x,y}, {x,y}] in photo coords
+      stageScale: 1,
+      stageOffset: { x: 0, y: 0 },
+      draggingCornerIdx: -1,
+      aspectMode: 'auto', // 'auto', 'a4_p', 'a4_l'
+      rectifiedCanvas: null,
+      activeFilter: 'orig'
+    };
+
+    const scanEl = {
+      modal: document.getElementById('modalScanner'),
+      title: document.getElementById('scannerModalTitle'),
+      step1: document.getElementById('scanStep1'),
+      step2: document.getElementById('scanStep2'),
+      step3: document.getElementById('scanStep3'),
+      camVideo: document.getElementById('camVideo'),
+      camOverlayCanvas: document.getElementById('camOverlayCanvas'),
+      btnCamShutter: document.getElementById('btnCamShutter'),
+      btnCamUpload: document.getElementById('btnCamUpload'),
+      scanFileInput: document.getElementById('scanFileInput'),
+      scanStageBox: document.getElementById('scanStageBox'),
+      scannerStageCanvas: document.getElementById('scannerStageCanvas'),
+      scannerSvgOverlay: document.getElementById('scannerSvgOverlay'),
+      scanMaskPoly: document.getElementById('scanMaskPoly'),
+      scanPolyDark: document.getElementById('scanPolyDark'),
+      scanPolyCyan: document.getElementById('scanPolyCyan'),
+      handles: [
+        document.getElementById('handleTL'),
+        document.getElementById('handleTR'),
+        document.getElementById('handleBR'),
+        document.getElementById('handleBL')
+      ],
+      scannerLoupe: document.getElementById('scannerLoupe'),
+      scannerLoupeCanvas: document.getElementById('scannerLoupeCanvas'),
+      btnAutoCorners: document.getElementById('btnAutoCorners'),
+      btnResetCorners: document.getElementById('btnResetCorners'),
+      scanAspectSelect: document.getElementById('scanAspectSelect'),
+      btnRectify: document.getElementById('btnRectify'),
+      scannerResultCanvas: document.getElementById('scannerResultCanvas'),
+      btnRotateScan: document.getElementById('btnRotateScan'),
+      btnCloseScannerModal: document.getElementById('btnCloseScannerModal'),
+      btnScannerBack: document.getElementById('btnScannerBack'),
+      btnApplyScanToEditor: document.getElementById('btnApplyScanToEditor')
+    };
+
+    // Open Scanner Modal
+    function openScannerModal() {
+      scanState.step = 1;
+      updateScannerStepUI();
+      openModal(scanEl.modal);
+      startCamera();
+    }
+
+    el.tbScan.addEventListener('click', openScannerModal);
+    el.btnWelcomeScan.addEventListener('click', openScannerModal);
+
+    function stopCamera() {
+      if (scanState.stream) {
+        scanState.stream.getTracks().forEach(t => t.stop());
+        scanState.stream = null;
+      }
+    }
+
+    function closeScannerModal() {
+      stopCamera();
+      closeModal(scanEl.modal);
+    }
+    scanEl.btnCloseScannerModal.addEventListener('click', closeScannerModal);
+
+    // Step 1: Camera
+    function startCamera() {
+      stopCamera();
+      if (navigator.mediaDevices && navigator.mediaDevices.getUserMedia) {
+        navigator.mediaDevices.getUserMedia({
+          video: { facingMode: { ideal: 'environment' }, width: { ideal: 1920 }, height: { ideal: 1080 } },
+          audio: false
+        }).then(stream => {
+          scanState.stream = stream;
+          scanEl.camVideo.srcObject = stream;
+        }).catch(err => {
+          console.warn("Camera access failed or unavailable:", err);
+        });
+      }
+    }
+
+    // Shutter capture
+    scanEl.btnCamShutter.addEventListener('click', () => {
+      const v = scanEl.camVideo;
+      if (v.videoWidth > 0 && v.videoHeight > 0) {
+        const c = document.createElement('canvas');
+        c.width = v.videoWidth;
+        c.height = v.videoHeight;
+        c.getContext('2d').drawImage(v, 0, 0);
+        loadCapturedPhoto(c);
+      } else {
+        scanEl.scanFileInput.click();
+      }
+    });
+
+    scanEl.btnCamUpload.addEventListener('click', () => scanEl.scanFileInput.click());
+    scanEl.scanFileInput.addEventListener('change', (e) => {
+      if (e.target.files && e.target.files[0]) {
+        const img = new Image();
+        img.onload = () => loadCapturedPhoto(img);
+        img.src = URL.createObjectURL(e.target.files[0]);
+      }
+    });
+
+    function loadCapturedPhoto(imgOrCanvas) {
+      stopCamera();
+      scanState.photoImage = imgOrCanvas;
+      scanState.step = 2;
+      updateScannerStepUI();
+      runAutoCornerDetection();
+      renderStep2Stage();
+    }
+
+    /* ==========================================================================
+       AUTOMATIC CORNER DETECTION COMPUTER VISION ENGINE (PURE-JS)
+       ========================================================================== */
+    function runAutoCornerDetection() {
+      const img = scanState.photoImage;
+      const srcW = img.width || img.videoWidth;
+      const srcH = img.height || img.videoHeight;
+
+      // Downscale to max ~360px for high speed
+      const cvMax = 360;
+      const cvScale = Math.min(cvMax / srcW, cvMax / srcH, 1.0);
+      const cvW = Math.round(srcW * cvScale);
+      const cvH = Math.round(srcH * cvScale);
+
+      const cvCanvas = document.createElement('canvas');
+      cvCanvas.width = cvW;
+      cvCanvas.height = cvH;
+      const ctx = cvCanvas.getContext('2d');
+      ctx.drawImage(img, 0, 0, cvW, cvH);
+      const imgData = ctx.getImageData(0, 0, cvW, cvH).data;
+
+      // 1. Grayscale Luminance + Text-Suppressing Morphological Closing
+      const gray = new Float32Array(cvW * cvH);
+      for (let i = 0; i < cvW * cvH; i++) {
+        const r = imgData[i * 4];
+        const g = imgData[i * 4 + 1];
+        const b = imgData[i * 4 + 2];
+        gray[i] = 0.299 * r + 0.587 * g + 0.114 * b;
+      }
+
+      // Fast Separable 5x5 Morphological Closing (Max followed by Min)
+      const closed = new Float32Array(cvW * cvH);
+      const tempMax = new Float32Array(cvW * cvH);
+
+      // Max filter (Dilation)
+      const kRadius = 2;
+      for (let y = 0; y < cvH; y++) {
+        for (let x = 0; x < cvW; x++) {
+          let maxVal = 0;
+          for (let dy = -kRadius; dy <= kRadius; dy++) {
+            for (let dx = -kRadius; dx <= kRadius; dx++) {
+              const nx = Math.min(cvW - 1, Math.max(0, x + dx));
+              const ny = Math.min(cvH - 1, Math.max(0, y + dy));
+              const v = gray[ny * cvW + nx];
+              if (v > maxVal) maxVal = v;
+            }
+          }
+          tempMax[y * cvW + x] = maxVal;
+        }
+      }
+
+      // Min filter (Erosion)
+      for (let y = 0; y < cvH; y++) {
+        for (let x = 0; x < cvW; x++) {
+          let minVal = 255;
+          for (let dy = -kRadius; dy <= kRadius; dy++) {
+            for (let dx = -kRadius; dx <= kRadius; dx++) {
+              const nx = Math.min(cvW - 1, Math.max(0, x + dx));
+              const ny = Math.min(cvH - 1, Math.max(0, y + dy));
+              const v = tempMax[ny * cvW + nx];
+              if (v < minVal) minVal = v;
+            }
+          }
+          closed[y * cvW + x] = minVal;
+        }
+      }
+
+      // 2. Sobel Edge Gradient Magnitude
+      const mag = new Float32Array(cvW * cvH);
+      for (let y = 1; y < cvH - 1; y++) {
+        for (let x = 1; x < cvW - 1; x++) {
+          const gx = -closed[(y-1)*cvW + (x-1)] + closed[(y-1)*cvW + (x+1)]
+                     -2*closed[y*cvW + (x-1)] + 2*closed[y*cvW + (x+1)]
+                     -closed[(y+1)*cvW + (x-1)] + closed[(y+1)*cvW + (x+1)];
+
+          const gy = -closed[(y-1)*cvW + (x-1)] - 2*closed[(y-1)*cvW + x] - closed[(y-1)*cvW + (x+1)]
+                     +closed[(y+1)*cvW + (x-1)] + 2*closed[(y+1)*cvW + x] + closed[(y+1)*cvW + (x+1)];
+
+          mag[y * cvW + x] = Math.sqrt(gx * gx + gy * gy);
+        }
+      }
+
+      // 3. Multi-Threshold Region & Contour Corner Detection Strategy
+      // Otsu Threshold on Closed Grayscale
+      let histogram = new Int32Array(256);
+      for (let i = 0; i < cvW * cvH; i++) histogram[Math.floor(closed[i])]++;
+
+      let total = cvW * cvH;
+      let sum = 0;
+      for (let t = 0; t < 256; t++) sum += t * histogram[t];
+      let sumB = 0, wB = 0, wF = 0, varMax = 0, threshold = 128;
+
+      for (let t = 0; t < 256; t++) {
+        wB += histogram[t];
+        if (wB === 0) continue;
+        wF = total - wB;
+        if (wF === 0) break;
+        sumB += t * histogram[t];
+        let mB = sumB / wB;
+        let mF = (sum - sumB) / wF;
+        let varBetween = wB * wF * (mB - mF) * (mB - mF);
+        if (varBetween > varMax) {
+          varMax = varBetween;
+          threshold = t;
+        }
+      }
+
+      // Binarize
+      const binary = new Uint8Array(cvW * cvH);
+      for (let i = 0; i < cvW * cvH; i++) {
+        binary[i] = closed[i] >= threshold ? 1 : 0;
+      }
+
+      // Find extreme corner points of bright foreground paper area
+      let bestCorners = null;
+      let maxScore = -1;
+
+      // Test 4 projection extremes (x+y, x-y, -x+y, -x-y)
+      let minSum = 1e9, maxSum = -1e9, minDiff = 1e9, maxDiff = -1e9;
+      let ptTL = {x:0, y:0}, ptBR = {x:0, y:0}, ptTR = {x:0, y:0}, ptBL = {x:0, y:0};
+
+      for (let y = 0; y < cvH; y++) {
+        for (let x = 0; x < cvW; x++) {
+          if (binary[y * cvW + x] === 1) {
+            let s = x + y;
+            let d = x - y;
+            if (s < minSum) { minSum = s; ptTL = {x, y}; }
+            if (s > maxSum) { maxSum = s; ptBR = {x, y}; }
+            if (d > maxDiff) { maxDiff = d; ptTR = {x, y}; }
+            if (d < minDiff) { minDiff = d; ptBL = {x, y}; }
+          }
+        }
+      }
+
+      // Check validity of candidate quad
+      const area = polygonArea([ptTL, ptTR, ptBR, ptBL]);
+      if (area > (cvW * cvH * 0.10) && area < (cvW * cvH * 0.96)) {
+        bestCorners = [ptTL, ptTR, ptBR, ptBL];
+      }
+
+      // Fallback 10% clean inset rectangle if detection confidence is low
+      if (!bestCorners) {
+        const insetX = cvW * 0.12;
+        const insetY = cvH * 0.12;
+        bestCorners = [
+          { x: insetX, y: insetY },
+          { x: cvW - insetX, y: insetY },
+          { x: cvW - insetX, y: cvH - insetY },
+          { x: insetX, y: cvH - insetY }
+        ];
+        showToast("Auto-Ecken: Standardrahmen platziert");
+      } else {
+        showToast("Auto-Ecken erkannt!");
+      }
+
+      // Scale coordinates back to original photo resolution
+      scanState.corners = bestCorners.map(p => ({
+        x: Math.round(p.x / cvScale),
+        y: Math.round(p.y / cvScale)
+      }));
+    }
+
+    function polygonArea(pts) {
+      let a = 0;
+      for (let i = 0; i < pts.length; i++) {
+        let j = (i + 1) % pts.length;
+        a += pts[i].x * pts[j].y - pts[j].x * pts[i].y;
+      }
+      return Math.abs(a) / 2;
+    }
+
+    // Step 2 Stage Rendering & Corner Drag Engine
+    function renderStep2Stage() {
+      const img = scanState.photoImage;
+      if (!img) return;
+
+      const stageBox = scanEl.scanStageBox;
+      const boxW = stageBox.clientWidth || 500;
+      const boxH = stageBox.clientHeight || 350;
+
+      const srcW = img.width || img.videoWidth;
+      const srcH = img.height || img.videoHeight;
+
+      const scale = Math.min(boxW / srcW, boxH / srcH);
+      scanState.stageScale = scale;
+
+      const dispW = Math.round(srcW * scale);
+      const dispH = Math.round(srcH * scale);
+      const offX = Math.round((boxW - dispW) / 2);
+      const offY = Math.round((boxH - dispH) / 2);
+      scanState.stageOffset = { x: offX, y: offY };
+
+      scanEl.scannerStageCanvas.width = dispW;
+      scanEl.scannerStageCanvas.height = dispH;
+      scanEl.scannerStageCanvas.style.width = `${dispW}px`;
+      scanEl.scannerStageCanvas.style.height = `${dispH}px`;
+
+      const ctx = scanEl.scannerStageCanvas.getContext('2d');
+      ctx.drawImage(img, 0, 0, dispW, dispH);
+
+      // SVG Polygon & Mask points in stage box screen coordinates
+      const screenPts = scanState.corners.map(p => ({
+        x: offX + p.x * scale,
+        y: offY + p.y * scale
+      }));
+
+      const polyStr = screenPts.map(p => `${p.x},${p.y}`).join(' ');
+      scanEl.scanMaskPoly.setAttribute('points', polyStr);
+      scanEl.scanPolyDark.setAttribute('points', polyStr);
+      scanEl.scanPolyCyan.setAttribute('points', polyStr);
+
+      // Position 4 Handles (64x64 target, 36px ring)
+      scanEl.handles.forEach((h, idx) => {
+        const pt = screenPts[idx];
+        h.style.left = `${pt.x}px`;
+        h.style.top = `${pt.y}px`;
+      });
+    }
+
+    // Corner Dragging Events with Pointer Capture & Live Magnifier Loupe
+    scanEl.handles.forEach((h, idx) => {
+      h.addEventListener('pointerdown', (e) => {
+        scanState.draggingCornerIdx = idx;
+        h.setPointerCapture(e.pointerId);
+        updateLoupe(e, idx);
+        scanEl.scannerLoupe.style.display = 'block';
+        e.stopPropagation();
+      });
+
+      h.addEventListener('pointermove', (e) => {
+        if (scanState.draggingCornerIdx === idx) {
+          const stageBox = scanEl.scanStageBox;
+          const rect = stageBox.getBoundingClientRect();
+          const screenX = e.clientX - rect.left;
+          const screenY = e.clientY - rect.top;
+
+          const scale = scanState.stageScale;
+          const off = scanState.stageOffset;
+          const srcW = scanState.photoImage.width || scanState.photoImage.videoWidth;
+          const srcH = scanState.photoImage.height || scanState.photoImage.videoHeight;
+
+          let imgX = Math.round((screenX - off.x) / scale);
+          let imgY = Math.round((screenY - off.y) / scale);
+
+          imgX = Math.max(0, Math.min(srcW, imgX));
+          imgY = Math.max(0, Math.min(srcH, imgY));
+
+          scanState.corners[idx] = { x: imgX, y: imgY };
+          renderStep2Stage();
+          updateLoupe(e, idx);
+        }
+      });
+
+      const endDrag = (e) => {
+        if (scanState.draggingCornerIdx === idx) {
+          scanState.draggingCornerIdx = -1;
+          try { h.releasePointerCapture(e.pointerId); } catch(err){}
+          scanEl.scannerLoupe.style.display = 'none';
+        }
+      };
+
+      h.addEventListener('pointerup', endDrag);
+      h.addEventListener('pointercancel', endDrag);
+    });
+
+    function updateLoupe(e, cornerIdx) {
+      const loupe = scanEl.scannerLoupe;
+      const stageBox = scanEl.scanStageBox;
+      const rect = stageBox.getBoundingClientRect();
+
+      // Position Loupe in opposite corner so finger never obscures it
+      if (cornerIdx === 0 || cornerIdx === 3) {
+        loupe.style.top = '12px';
+        loupe.style.right = '12px';
+        loupe.style.left = 'auto';
+      } else {
+        loupe.style.top = '12px';
+        loupe.style.left = '12px';
+        loupe.style.right = 'auto';
+      }
+
+      // Render 2.5x Magnified canvas region around corner
+      const lCtx = scanEl.scannerLoupeCanvas.getContext('2d');
+      const img = scanState.photoImage;
+      const pt = scanState.corners[cornerIdx];
+
+      const cropW = 110 / 2.5;
+      const cropH = 110 / 2.5;
+      const srcX = pt.x - cropW / 2;
+      const srcY = pt.y - cropH / 2;
+
+      lCtx.fillStyle = '#000000';
+      lCtx.fillRect(0, 0, 110, 110);
+      lCtx.drawImage(img, srcX, srcY, cropW, cropH, 0, 0, 110, 110);
+    }
+
+    scanEl.btnAutoCorners.addEventListener('click', () => {
+      runAutoCornerDetection();
+      renderStep2Stage();
+    });
+
+    scanEl.btnResetCorners.addEventListener('click', () => {
+      const img = scanState.photoImage;
+      const w = img.width || img.videoWidth;
+      const h = img.height || img.videoHeight;
+      scanState.corners = [
+        { x: 0, y: 0 },
+        { x: w, y: 0 },
+        { x: w, y: h },
+        { x: 0, y: h }
+      ];
+      renderStep2Stage();
+      showToast("Ecken zurückgesetzt");
+    });
+
+    scanEl.scanAspectSelect.addEventListener('change', (e) => {
+      scanState.aspectMode = e.target.value;
+    });
+
+    /* ==========================================================================
+       3D PERSPECTIVE HOMOGRAPHY & ASPECT RATIO RECTIFICATION ENGINE
+       ========================================================================== */
+    scanEl.btnRectify.addEventListener('click', () => {
+      if (!scanState.photoImage || scanState.corners.length < 4) return;
+      rectifyDocument();
+      scanState.step = 3;
+      updateScannerStepUI();
+    });
+
+    function rectifyDocument() {
+      const img = scanState.photoImage;
+      const srcW = img.width || img.videoWidth;
+      const srcH = img.height || img.videoHeight;
+
+      const [c0, c1, c2, c3] = scanState.corners; // TL, TR, BR, BL
+
+      // 1. Determine Target Output Aspect Ratio & Dimensions
+      let outW, outH;
+      if (scanState.aspectMode === 'a4_p') {
+        outW = 1600;
+        outH = Math.round(1600 * Math.SQRT2); // 1 : 1.4142
+      } else if (scanState.aspectMode === 'a4_l') {
+        outW = Math.round(1600 * Math.SQRT2);
+        outH = 1600;
+      } else {
+        // 3D Zhang & He Physical Aspect Ratio Estimation
+        const wTop = Math.hypot(c1.x - c0.x, c1.y - c0.y);
+        const wBot = Math.hypot(c2.x - c3.x, c2.y - c3.y);
+        const hLeft = Math.hypot(c3.x - c0.x, c3.y - c0.y);
+        const hRight = Math.hypot(c2.x - c1.x, c2.y - c1.y);
+
+        const avgW = (wTop + wBot) / 2;
+        const avgH = (hLeft + hRight) / 2;
+        let physRatio = avgW / avgH;
+
+        const maxSide = Math.min(2200, Math.max(wTop, wBot, hLeft, hRight));
+        if (physRatio >= 1.0) {
+          outW = Math.round(maxSide);
+          outH = Math.round(maxSide / physRatio);
+        } else {
+          outH = Math.round(maxSide);
+          outW = Math.round(maxSide * physRatio);
+        }
+      }
+
+      // Destination Quad
+      const dstPts = [
+        { x: 0, y: 0 },
+        { x: outW, y: 0 },
+        { x: outW, y: outH },
+        { x: 0, y: outH }
+      ];
+
+      // Compute 3x3 Homography Matrix mapping Dst -> Src
+      const H = computeHomography(dstPts, [c0, c1, c2, c3]);
+
+      // Render rectified image using inverse bilinear sampling
+      const outCanvas = document.createElement('canvas');
+      outCanvas.width = outW;
+      outCanvas.height = outH;
+      const outCtx = outCanvas.getContext('2d');
+
+      const srcCanvas = document.createElement('canvas');
+      srcCanvas.width = srcW;
+      srcCanvas.height = srcH;
+      srcCanvas.getContext('2d').drawImage(img, 0, 0);
+      const srcCtx = srcCanvas.getContext('2d');
+      const srcData = srcCtx.getImageData(0, 0, srcW, srcH).data;
+
+      const outImgData = outCtx.createImageData(outW, outH);
+      const outData = outImgData.data;
+
+      for (let y = 0; y < outH; y++) {
+        for (let x = 0; x < outW; x++) {
+          // Matrix transform
+          const denominator = H[6] * x + H[7] * y + H[8];
+          const sx = (H[0] * x + H[1] * y + H[2]) / denominator;
+          const sy = (H[3] * x + H[4] * y + H[5]) / denominator;
+
+          if (sx >= 0 && sx < srcW - 1 && sy >= 0 && sy < srcH - 1) {
+            // Bilinear Interpolation
+            const x0 = Math.floor(sx), x1 = x0 + 1;
+            const y0 = Math.floor(sy), y1 = y0 + 1;
+            const dx = sx - x0, dy = sy - y0;
+
+            const idx00 = (y0 * srcW + x0) * 4;
+            const idx10 = (y0 * srcW + x1) * 4;
+            const idx01 = (y1 * srcW + x0) * 4;
+            const idx11 = (y1 * srcW + x1) * 4;
+
+            const outIdx = (y * outW + x) * 4;
+            for (let c = 0; c < 3; c++) {
+              const val = (1 - dx) * (1 - dy) * srcData[idx00 + c] +
+                          dx * (1 - dy) * srcData[idx10 + c] +
+                          (1 - dx) * dy * srcData[idx01 + c] +
+                          dx * dy * srcData[idx11 + c];
+              outData[outIdx + c] = Math.round(val);
+            }
+            outData[outIdx + 3] = 255;
+          }
+        }
+      }
+
+      outCtx.putImageData(outImgData, 0, 0);
+      scanState.rectifiedCanvas = outCanvas;
+      applyScannerFilter('orig');
+    }
+
+    // 8-Parameter Gaussian Elimination for Homography Matrix
+    function computeHomography(src, dst) {
+      let A = [];
+      for (let i = 0; i < 4; i++) {
+        let x = src[i].x, y = src[i].y;
+        let u = dst[i].x, v = dst[i].y;
+        A.push([x, y, 1, 0, 0, 0, -u * x, -u * y, u]);
+        A.push([0, 0, 0, x, y, 1, -v * x, -v * y, v]);
+      }
+
+      // Solve A * h = 0 via Gaussian Elimination
+      for (let i = 0; i < 8; i++) {
+        let maxRow = i;
+        for (let j = i + 1; j < 8; j++) {
+          if (Math.abs(A[j][i]) > Math.abs(A[maxRow][i])) maxRow = j;
+        }
+        let temp = A[i]; A[i] = A[maxRow]; A[maxRow] = temp;
+
+        for (let j = i + 1; j < 8; j++) {
+          let factor = A[j][i] / A[i][i];
+          for (let k = i; k < 9; k++) {
+            A[j][k] -= factor * A[i][k];
+          }
+        }
+      }
+
+      let h = new Array(9);
+      h[8] = 1.0;
+      for (let i = 7; i >= 0; i--) {
+        let sum = A[i][8];
+        for (let j = i + 1; j < 8; j++) {
+          sum -= A[i][j] * h[j];
+        }
+        h[i] = sum / A[i][i];
+      }
+      return h;
+    }
+
+    /* ==========================================================================
+       STEP 3 SCANNER FILTERS & ROTATION
+       ========================================================================== */
+    function applyScannerFilter(filterType) {
+      scanState.activeFilter = filterType;
+      const origCanvas = scanState.rectifiedCanvas;
+      if (!origCanvas) return;
+
+      const w = origCanvas.width;
+      const h = origCanvas.height;
+
+      const resCanvas = scanEl.scannerResultCanvas;
+      resCanvas.width = w;
+      resCanvas.height = h;
+      const ctx = resCanvas.getContext('2d');
+      ctx.drawImage(origCanvas, 0, 0);
+
+      const imgData = ctx.getImageData(0, 0, w, h);
+      const data = imgData.data;
+
+      if (filterType === 'gray') {
+        for (let i = 0; i < w * h; i++) {
+          const g = 0.299 * data[i*4] + 0.587 * data[i*4+1] + 0.114 * data[i*4+2];
+          data[i*4] = data[i*4+1] = data[i*4+2] = g;
+        }
+      } else if (filterType === 'doc') {
+        // Enhance document contrast & paper brightness
+        for (let i = 0; i < w * h; i++) {
+          let g = 0.299 * data[i*4] + 0.587 * data[i*4+1] + 0.114 * data[i*4+2];
+          g = Math.min(255, Math.max(0, (g - 90) * 1.55 + 100));
+          data[i*4] = data[i*4+1] = data[i*4+2] = g;
+        }
+      } else if (filterType === 'bw') {
+        // Adaptive local binarization
+        for (let i = 0; i < w * h; i++) {
+          const g = 0.299 * data[i*4] + 0.587 * data[i*4+1] + 0.114 * data[i*4+2];
+          const val = g > 132 ? 255 : 0;
+          data[i*4] = data[i*4+1] = data[i*4+2] = val;
+        }
+      }
+
+      ctx.putImageData(imgData, 0, 0);
+    }
+
+    document.querySelectorAll('.filter-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        if (btn.id === 'btnRotateScan') return;
+        document.querySelectorAll('.filter-btn').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        applyScannerFilter(btn.getAttribute('data-filter'));
+      });
+    });
+
+    scanEl.btnRotateScan.addEventListener('click', () => {
+      const resCanvas = scanEl.scannerResultCanvas;
+      const rCanvas = document.createElement('canvas');
+      rCanvas.width = resCanvas.height;
+      rCanvas.height = resCanvas.width;
+      const ctx = rCanvas.getContext('2d');
+      ctx.translate(rCanvas.width / 2, rCanvas.height / 2);
+      ctx.rotate(Math.PI / 2);
+      ctx.drawImage(resCanvas, -resCanvas.width / 2, -resCanvas.height / 2);
+
+      scanState.rectifiedCanvas = rCanvas;
+      applyScannerFilter(scanState.activeFilter);
+    });
+
+    // Step Navigation UI
+    function updateScannerStepUI() {
+      scanEl.step1.classList.toggle('active', scanState.step === 1);
+      scanEl.step2.classList.toggle('active', scanState.step === 2);
+      scanEl.step3.classList.toggle('active', scanState.step === 3);
+
+      if (scanState.step === 1) {
+        scanEl.title.textContent = "Dokumentenscanner - Aufnahme";
+        scanEl.btnScannerBack.style.display = 'none';
+        scanEl.btnApplyScanToEditor.style.display = 'none';
+      } else if (scanState.step === 2) {
+        scanEl.title.textContent = "Dokumentenscanner - Ecken anpassen";
+        scanEl.btnScannerBack.style.display = 'inline-flex';
+        scanEl.btnApplyScanToEditor.style.display = 'none';
+        setTimeout(renderStep2Stage, 50);
+      } else if (scanState.step === 3) {
+        scanEl.title.textContent = "Dokumentenscanner - Ergebnis & Filter";
+        scanEl.btnScannerBack.style.display = 'inline-flex';
+        scanEl.btnApplyScanToEditor.style.display = 'inline-flex';
+      }
+    }
+
+    scanEl.btnScannerBack.addEventListener('click', () => {
+      if (scanState.step === 3) {
+        scanState.step = 2;
+      } else if (scanState.step === 2) {
+        scanState.step = 1;
+        startCamera();
+      }
+      updateScannerStepUI();
+    });
+
+    scanEl.btnApplyScanToEditor.addEventListener('click', () => {
+      const resultCanvas = scanEl.scannerResultCanvas;
+      if (resultCanvas.width > 0 && resultCanvas.height > 0) {
+        if (state.image) pushUndoState();
+        loadImageFromCanvas(resultCanvas, false);
+        closeScannerModal();
+        showToast("Gescanntes Dokument geladen!");
+      }
+    });
+
+    // Handle Window Resize
+    window.addEventListener('resize', () => {
+      if (state.image) {
+        renderSelectionOverlay();
+      }
+      if (scanState.step === 2) {
+        renderStep2Stage();
+      }
+    });
+  </script>
+</body>
+</html>

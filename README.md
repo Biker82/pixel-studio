@@ -15,6 +15,7 @@ Pixel-Studio ist ein einfaches Bildbearbeitungsprogramm
 
 - Öffnen / Speichern
 - Unterstützte Dateiformate: JPG, JPEG, GIF, BMP, PNG
+- PDF-Import: die erste Seite wird als Bild übernommen (pdf.js wird dafür beim ersten Öffnen einer PDF aus dem Internet geladen)
   
 - Zuschneiden
 - Kopieren / Einfügen
