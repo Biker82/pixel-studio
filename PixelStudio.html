@@ -2606,14 +2606,536 @@
 
     /* ==========================================================================
        AUTOMATIC CORNER DETECTION COMPUTER VISION ENGINE (PURE-JS)
+       Pipeline: Farb-Kanten (Sobel je Kanal, Text per Closing unterdrückt)
+       -> Non-Maximum-Suppression -> richtungsgebundene Hough-Transformation
+       -> Viereck-Kandidaten aus Linienpaaren + Hell-Region-Kandidat
+       -> Bewertung (Kantenabdeckung, Hell/Dunkel-Kontrast, Winkel, Fläche,
+       Papierformat) -> Verfeinerung der Seiten per Least-Squares-Fit.
        ========================================================================== */
+    function detectDocumentQuad(rgba, W, H) {
+      const N = W * H;
+
+      // ---- 1. Kanäle: R, G, B + Helligkeit ----
+      const ch = [new Float32Array(N), new Float32Array(N), new Float32Array(N)];
+      const lum = new Float32Array(N);
+      for (let i = 0; i < N; i++) {
+        const r = rgba[i * 4], g = rgba[i * 4 + 1], b = rgba[i * 4 + 2];
+        ch[0][i] = r; ch[1][i] = g; ch[2][i] = b;
+        lum[i] = 0.299 * r + 0.587 * g + 0.114 * b;
+      }
+
+      // Separabler Max/Min-Filter (quadratisches Fenster)
+      function morph1D(src, dst, isMax, radius, horizontal) {
+        const len = horizontal ? W : H, lines = horizontal ? H : W;
+        const stride = horizontal ? 1 : W, lineStride = horizontal ? W : 1;
+        for (let l = 0; l < lines; l++) {
+          const base = l * lineStride;
+          for (let p = 0; p < len; p++) {
+            const a = Math.max(0, p - radius), e = Math.min(len - 1, p + radius);
+            let v = src[base + a * stride];
+            for (let q = a + 1; q <= e; q++) {
+              const s = src[base + q * stride];
+              if (isMax ? s > v : s < v) v = s;
+            }
+            dst[base + p * stride] = v;
+          }
+        }
+      }
+      function closing(src, radius) {
+        const t1 = new Float32Array(N), t2 = new Float32Array(N);
+        morph1D(src, t1, true, radius, true); morph1D(t1, t2, true, radius, false);
+        morph1D(t2, t1, false, radius, true); morph1D(t1, t2, false, radius, false);
+        return t2;
+      }
+      function blur(src, sigma) {
+        const r = Math.max(1, Math.ceil(sigma * 2.5));
+        const k = new Float32Array(2 * r + 1);
+        let ks = 0;
+        for (let i = -r; i <= r; i++) { k[i + r] = Math.exp(-(i * i) / (2 * sigma * sigma)); ks += k[i + r]; }
+        for (let i = 0; i < k.length; i++) k[i] /= ks;
+        const tmp = new Float32Array(N), out = new Float32Array(N);
+        for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+          let s = 0;
+          for (let i = -r; i <= r; i++) s += k[i + r] * src[y * W + Math.min(W - 1, Math.max(0, x + i))];
+          tmp[y * W + x] = s;
+        }
+        for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+          let s = 0;
+          for (let i = -r; i <= r; i++) s += k[i + r] * tmp[Math.min(H - 1, Math.max(0, y + i)) * W + x];
+          out[y * W + x] = s;
+        }
+        return out;
+      }
+
+      // Text / feine dunkle Strukturen auf dem Papier wegschließen, dann glätten
+      const closeR = Math.max(2, Math.round(Math.max(W, H) / 120));
+      const sm = ch.map(c => blur(closing(c, closeR), 1.2));
+      const smLum = blur(closing(lum, closeR), 1.2);
+
+      // ---- 2. Gradient: pro Pixel den Kanal mit der stärksten Kante ----
+      const gxA = new Float32Array(N), gyA = new Float32Array(N), mag = new Float32Array(N);
+      for (let y = 1; y < H - 1; y++) {
+        for (let x = 1; x < W - 1; x++) {
+          const i = y * W + x;
+          let best = -1, bgx = 0, bgy = 0;
+          for (let c = 0; c < 3; c++) {
+            const s = sm[c];
+            const gx = (s[i - W + 1] + 2 * s[i + 1] + s[i + W + 1]) - (s[i - W - 1] + 2 * s[i - 1] + s[i + W - 1]);
+            const gy = (s[i + W - 1] + 2 * s[i + W] + s[i + W + 1]) - (s[i - W - 1] + 2 * s[i - W] + s[i - W + 1]);
+            const m = gx * gx + gy * gy;
+            if (m > best) { best = m; bgx = gx; bgy = gy; }
+          }
+          gxA[i] = bgx; gyA[i] = bgy; mag[i] = Math.sqrt(best);
+        }
+      }
+
+      // Adaptive Schwelle aus der Verteilung der Gradienten
+      let maxMag = 0;
+      for (let i = 0; i < N; i++) if (mag[i] > maxMag) maxMag = mag[i];
+      if (maxMag < 1) return null;
+      const hBins = 512, hist = new Int32Array(hBins);
+      for (let i = 0; i < N; i++) hist[Math.min(hBins - 1, Math.floor(mag[i] / maxMag * (hBins - 1)))]++;
+      function magPercentile(p) {
+        let acc = 0; const target = p * N;
+        for (let b = 0; b < hBins; b++) { acc += hist[b]; if (acc >= target) return (b + 0.5) / (hBins - 1) * maxMag; }
+        return maxMag;
+      }
+      // Kantenpixel: obere ~12 % der Gradienten, aber mindestens ein schwacher Absolutwert
+      const edgeThr = Math.max(12, magPercentile(0.88) * 0.6);
+      const supportThr = Math.max(10, edgeThr * 0.7);
+
+      // ---- 3. Non-Maximum-Suppression ----
+      const edge = new Uint8Array(N);
+      const edgeList = [];
+      for (let y = 2; y < H - 2; y++) {
+        for (let x = 2; x < W - 2; x++) {
+          const i = y * W + x, m = mag[i];
+          if (m < edgeThr) continue;
+          const ax = Math.abs(gxA[i]), ay = Math.abs(gyA[i]);
+          let n1, n2;
+          if (ay <= ax * 0.4142) { n1 = mag[i - 1]; n2 = mag[i + 1]; }
+          else if (ax <= ay * 0.4142) { n1 = mag[i - W]; n2 = mag[i + W]; }
+          else if ((gxA[i] > 0) === (gyA[i] > 0)) { n1 = mag[i - W - 1]; n2 = mag[i + W + 1]; }
+          else { n1 = mag[i - W + 1]; n2 = mag[i + W - 1]; }
+          if (m >= n1 && m > n2) { edge[i] = 1; edgeList.push(i); }
+        }
+      }
+
+      // ---- 4. Hough-Transformation (nur nahe der Gradientenrichtung abstimmen) ----
+      const nTheta = 180;
+      const diag = Math.ceil(Math.hypot(W, H));
+      const nRho = 2 * diag + 1;
+      const acc = new Float32Array(nTheta * nRho);
+      const cosT = new Float32Array(nTheta), sinT = new Float32Array(nTheta);
+      for (let t = 0; t < nTheta; t++) { cosT[t] = Math.cos(t * Math.PI / nTheta); sinT[t] = Math.sin(t * Math.PI / nTheta); }
+      const angWin = 6;
+      for (const i of edgeList) {
+        const x = i % W, y = (i - x) / W;
+        let a = Math.atan2(gyA[i], gxA[i]);
+        if (a < 0) a += Math.PI;
+        const tc = Math.round(a / Math.PI * nTheta);
+        const w = Math.min(mag[i], edgeThr * 2);
+        for (let dt = -angWin; dt <= angWin; dt++) {
+          const t = ((tc + dt) % nTheta + nTheta) % nTheta;
+          const rho = Math.round(x * cosT[t] + y * sinT[t]) + diag;
+          acc[t * nRho + rho] += w;
+        }
+      }
+
+      // Peaks mit Unterdrückung der Nachbarschaft
+      const lines = [];
+      const supT = 5, supR = Math.max(6, Math.round(Math.min(W, H) * 0.025));
+      const accCopy = acc.slice();
+      let accMax = 0;
+      for (let k = 0; k < accCopy.length; k++) if (accCopy[k] > accMax) accMax = accCopy[k];
+      for (let n = 0; n < 30; n++) {
+        let bi = -1, bv = accMax * 0.05;
+        for (let k = 0; k < accCopy.length; k++) if (accCopy[k] > bv) { bv = accCopy[k]; bi = k; }
+        if (bi < 0) break;
+        const t = Math.floor(bi / nRho), r = bi % nRho;
+        lines.push({ theta: t * Math.PI / nTheta, rho: r - diag, border: false });
+        for (let dt = -supT; dt <= supT; dt++) {
+          let tt = t + dt, rr0 = r;
+          if (tt < 0) { tt += nTheta; rr0 = 2 * diag - r; }
+          else if (tt >= nTheta) { tt -= nTheta; rr0 = 2 * diag - r; }
+          for (let dr = -supR; dr <= supR; dr++) {
+            const rr = rr0 + dr;
+            if (rr >= 0 && rr < nRho) accCopy[tt * nRho + rr] = 0;
+          }
+        }
+      }
+      // Bildränder als Ersatzlinien (Blatt reicht bis an den Bildrand)
+      lines.push({ theta: 0, rho: 0.5, border: true });
+      lines.push({ theta: 0, rho: W - 1.5, border: true });
+      lines.push({ theta: Math.PI / 2, rho: 0.5, border: true });
+      lines.push({ theta: Math.PI / 2, rho: H - 1.5, border: true });
+
+      // ---- Hilfsfunktionen Geometrie ----
+      function intersect(l1, l2) {
+        const a1 = Math.cos(l1.theta), b1 = Math.sin(l1.theta);
+        const a2 = Math.cos(l2.theta), b2 = Math.sin(l2.theta);
+        const det = a1 * b2 - a2 * b1;
+        if (Math.abs(det) < 1e-6) return null;
+        return { x: (l1.rho * b2 - l2.rho * b1) / det, y: (a1 * l2.rho - a2 * l1.rho) / det };
+      }
+      function orderCorners(pts) {
+        const cx = (pts[0].x + pts[1].x + pts[2].x + pts[3].x) / 4;
+        const cy = (pts[0].y + pts[1].y + pts[2].y + pts[3].y) / 4;
+        const s = pts.slice().sort((p, q) => Math.atan2(p.y - cy, p.x - cx) - Math.atan2(q.y - cy, q.x - cx));
+        // s ist jetzt im Uhrzeigersinn (Bild-y nach unten); Start bei TL = kleinstes x+y
+        let k = 0;
+        for (let j = 1; j < 4; j++) if (s[j].x + s[j].y < s[k].x + s[k].y) k = j;
+        return [s[k], s[(k + 1) % 4], s[(k + 2) % 4], s[(k + 3) % 4]];
+      }
+      function quadArea(q) {
+        let a = 0;
+        for (let i = 0; i < 4; i++) { const j = (i + 1) % 4; a += q[i].x * q[j].y - q[j].x * q[i].y; }
+        return Math.abs(a) / 2;
+      }
+      function isConvex(q) {
+        let sign = 0;
+        for (let i = 0; i < 4; i++) {
+          const a = q[i], b = q[(i + 1) % 4], c = q[(i + 2) % 4];
+          const cr = (b.x - a.x) * (c.y - b.y) - (b.y - a.y) * (c.x - b.x);
+          if (Math.abs(cr) < 1e-9) return false;
+          const s = cr > 0 ? 1 : -1;
+          if (sign === 0) sign = s; else if (s !== sign) return false;
+        }
+        return true;
+      }
+      const sample = (arr, x, y) => {
+        const xi = Math.min(W - 1, Math.max(0, Math.round(x))), yi = Math.min(H - 1, Math.max(0, Math.round(y)));
+        return arr[yi * W + xi];
+      };
+
+      // Typische Helligkeit im Inneren eines Vierecks (Median eines 5x5-Rasters)
+      let paperRef = 0;
+      function interiorLevel(q) {
+        const vals = [];
+        for (let a = 1; a <= 5; a++) for (let b = 1; b <= 5; b++) {
+          const u = a / 6, v = b / 6;
+          const x = (1 - v) * ((1 - u) * q[0].x + u * q[1].x) + v * ((1 - u) * q[3].x + u * q[2].x);
+          const y = (1 - v) * ((1 - u) * q[0].y + u * q[1].y) + v * ((1 - u) * q[3].y + u * q[2].y);
+          vals.push(sample(smLum, x, y));
+        }
+        vals.sort((p, r) => p - r);
+        return vals[12];
+      }
+
+      // Kantenabdeckung + Kontrast einer Seite
+      function sideStats(p, q, cx, cy, isBorder) {
+        const len = Math.hypot(q.x - p.x, q.y - p.y);
+        const steps = Math.max(8, Math.round(len / 3));
+        let nx = -(q.y - p.y) / len, ny = (q.x - p.x) / len;
+        // Normale zeigt nach außen
+        const mx = (p.x + q.x) / 2, my = (p.y + q.y) / 2;
+        if ((cx - mx) * nx + (cy - my) * ny > 0) { nx = -nx; ny = -ny; }
+        let hit = 0, cnt = 0, contrastSum = 0, contrastHits = 0, brighterIn = 0;
+        const off = Math.max(3, Math.round(Math.max(W, H) / 110));
+        for (let s = 1; s < steps; s++) {
+          const t = s / steps;
+          const x = p.x + (q.x - p.x) * t, y = p.y + (q.y - p.y) * t;
+          if (x < 1 || y < 1 || x > W - 2 || y > H - 2) { if (!isBorder) continue; }
+          cnt++;
+          if (!isBorder) {
+            let ok = false;
+            for (let d = -2; d <= 2 && !ok; d++) {
+              const sx = Math.round(x + nx * d), sy = Math.round(y + ny * d);
+              if (sx < 1 || sy < 1 || sx > W - 2 || sy > H - 2) continue;
+              const i = sy * W + sx;
+              const m = mag[i];
+              if (m < supportThr) continue;
+              const cosA = Math.abs(gxA[i] * nx + gyA[i] * ny) / (m || 1);
+              if (cosA > 0.85) ok = true;
+            }
+            if (ok) hit++;
+            const vin = sample(smLum, x - nx * off, y - ny * off);
+            const vout = sample(smLum, x + nx * off, y + ny * off);
+            const dv = vin - vout;
+            contrastSum += Math.abs(dv);
+            if (Math.abs(dv) > 8) contrastHits++;
+            if (dv > 4) brighterIn++;
+          }
+        }
+        if (cnt === 0) return { support: 0, contrast: 0, brighter: 0, len };
+        if (isBorder) {
+          // Bildrand zählt nur, wenn direkt daneben wirklich Papier liegt
+          let same = 0;
+          for (let s = 1; s < steps; s++) {
+            const t = s / steps;
+            const x = p.x + (q.x - p.x) * t, y = p.y + (q.y - p.y) * t;
+            const v = sample(smLum, x - nx * off * 2, y - ny * off * 2);
+            if (Math.abs(v - paperRef) < Math.max(22, paperRef * 0.14)) same++;
+          }
+          const f = same / (steps - 1);
+          return { support: 0.45 * f, contrast: 0.35 * f, brighter: 0.5 * f, len, border: true, f };
+        }
+        return { support: hit / cnt, contrast: contrastHits / cnt, brighter: brighterIn / cnt, meanContrast: contrastSum / cnt, len };
+      }
+
+      // Physisches Seitenverhältnis (Zhang & He), Kamera-Hauptpunkt = Bildmitte
+      function aspectOf(q) {
+        return estimatePhysicalAspect(q, W / 2, H / 2);
+      }
+
+      function scoreQuad(q, borderFlags) {
+        if (!isConvex(q)) return -1;
+        const marginX = W * 0.02, marginY = H * 0.02;
+        for (const p of q) if (p.x < -marginX || p.y < -marginY || p.x > W - 1 + marginX || p.y > H - 1 + marginY) return -1;
+        const areaFrac = quadArea(q) / (W * H);
+        if (areaFrac < 0.03) return -1;
+        // Innenwinkel
+        for (let i = 0; i < 4; i++) {
+          const a = q[(i + 3) % 4], b = q[i], c = q[(i + 1) % 4];
+          const v1x = a.x - b.x, v1y = a.y - b.y, v2x = c.x - b.x, v2y = c.y - b.y;
+          const cosA = (v1x * v2x + v1y * v2y) / (Math.hypot(v1x, v1y) * Math.hypot(v2x, v2y));
+          if (Math.abs(cosA) > 0.6) return -1; // 53°..127°
+        }
+        // Gegenüberliegende Seiten dürfen nicht zu unterschiedlich lang sein
+        const sl = [0, 1, 2, 3].map(i => Math.hypot(q[(i + 1) % 4].x - q[i].x, q[(i + 1) % 4].y - q[i].y));
+        if (Math.min(sl[0], sl[2]) / Math.max(sl[0], sl[2]) < 0.45) return -1;
+        if (Math.min(sl[1], sl[3]) / Math.max(sl[1], sl[3]) < 0.45) return -1;
+
+        const cx = (q[0].x + q[1].x + q[2].x + q[3].x) / 4, cy = (q[0].y + q[1].y + q[2].y + q[3].y) / 4;
+        paperRef = interiorLevel(q);
+        let supSum = 0, supMin = 1, conSum = 0, briSum = 0, lenSum = 0, borders = 0;
+        const stats = [0, 1, 2, 3].map(i => sideStats(q[i], q[(i + 1) % 4], cx, cy, borderFlags ? borderFlags[i] : false));
+        // Bildrand-Seiten nur glauben, wenn die echten Seiten "innen heller" zeigen (innen = Papier)
+        let nbBri = 0, nbLen = 0;
+        for (const st of stats) if (!st.border) { nbBri += st.brighter * st.len; nbLen += st.len; }
+        const innerIsPaper = nbLen > 0 && nbBri / nbLen > 0.5;
+        for (const st of stats) if (st.border && !innerIsPaper) { st.support *= 0.3; st.contrast *= 0.3; st.brighter = 0; }
+        for (let i = 0; i < 4; i++) {
+          const st = stats[i];
+          if (st.border) borders++;
+          supSum += st.support * st.len; lenSum += st.len;
+          if (!st.border) supMin = Math.min(supMin, st.support);
+          conSum += st.contrast * st.len; briSum += st.brighter * st.len;
+        }
+        if (borders > 2) return -1;
+        const support = supSum / lenSum, contrast = conSum / lenSum, brighter = briSum / lenSum;
+        if (supMin < 0.2) return -1;
+
+        let score = support * (0.4 + 0.6 * supMin);
+        score *= 0.55 + 0.45 * contrast;
+        score *= 0.7 + 0.5 * brighter;         // Papier meist heller als Untergrund
+        score *= 0.45 + 0.55 * Math.sqrt(Math.min(1, areaFrac / 0.6)); // große Vierecke bevorzugen
+        score *= 1 - 0.12 * borders;            // Bildrand als Seite nur notfalls
+        // Bekannte Papierformate leicht bevorzugen
+        const asp = aspectOf(q);
+        if (asp) {
+          const r = asp >= 1 ? asp : 1 / asp;
+          const dA4 = Math.abs(r - Math.SQRT2) / Math.SQRT2, dLt = Math.abs(r - 11 / 8.5) / (11 / 8.5);
+          const d = Math.min(dA4, dLt);
+          if (d < 0.08) score *= 1.0 + 0.12 * (1 - d / 0.08);
+          if (r > 3.2) score *= 0.7;
+        }
+        return score;
+      }
+
+      // ---- 5. Kandidaten aus Linien-Paaren ----
+      const candidates = [];
+      const angDiff = (a, b) => { let d = Math.abs(a - b) % Math.PI; return Math.min(d, Math.PI - d); };
+      const pairs = [];
+      for (let i = 0; i < lines.length; i++) {
+        for (let j = i + 1; j < lines.length; j++) {
+          const li = lines[i], lj = lines[j];
+          if (li.border && lj.border && !(li.theta === lj.theta)) continue;
+          if (angDiff(li.theta, lj.theta) > 0.45) continue;
+          // Abstand in Bildmitte
+          const mx = W / 2, my = H / 2;
+          const di = mx * Math.cos(li.theta) + my * Math.sin(li.theta) - li.rho;
+          const dj = mx * Math.cos(lj.theta) + my * Math.sin(lj.theta) - lj.rho;
+          const sep = Math.abs(di - (Math.cos(li.theta - lj.theta) < 0 ? -dj : dj));
+          if (sep < Math.min(W, H) * 0.15) continue;
+          pairs.push([i, j]);
+        }
+      }
+      let best = null, bestScore = 0;
+      for (let a = 0; a < pairs.length; a++) {
+        for (let b = a + 1; b < pairs.length; b++) {
+          const [i1, j1] = pairs[a], [i2, j2] = pairs[b];
+          if (i1 === i2 || i1 === j2 || j1 === i2 || j1 === j2) continue;
+          if (angDiff(lines[i1].theta, lines[i2].theta) < 0.6) continue;
+          const L = [lines[i1], lines[i2], lines[j1], lines[j2]];
+          const pts = [intersect(L[0], L[1]), intersect(L[1], L[2]), intersect(L[2], L[3]), intersect(L[3], L[0])];
+          if (pts.some(p => !p)) continue;
+          // Seite k liegt zwischen pts[k-1] und pts[k] auf Linie L[k] -> Zuordnung nach Sortierung
+          const q = orderCorners(pts);
+          const flags = q.map((p, k) => {
+            const r = q[(k + 1) % 4];
+            const ln = L.find(l => {
+              const c = Math.cos(l.theta), s = Math.sin(l.theta);
+              return Math.abs(p.x * c + p.y * s - l.rho) < 1 && Math.abs(r.x * c + r.y * s - l.rho) < 1;
+            });
+            return ln ? ln.border : false;
+          });
+          const sc = scoreQuad(q, flags);
+          if (sc > bestScore) { bestScore = sc; best = { q, lines: L, flags }; }
+        }
+      }
+
+      // ---- 6. Kandidat aus heller zusammenhängender Region (Otsu) ----
+      const regionQuad = brightRegionQuad();
+      if (regionQuad) {
+        const sc = scoreQuad(regionQuad, null);
+        if (sc > bestScore) { bestScore = sc; best = { q: regionQuad, lines: null, flags: [false, false, false, false] }; }
+      }
+
+      if (!best || bestScore < 0.12) return null;
+
+      // ---- 7. Verfeinerung: jede Seite per gewichtetem Least-Squares an Kantenpixel anpassen ----
+      const q = best.q;
+      const cx = (q[0].x + q[1].x + q[2].x + q[3].x) / 4, cy = (q[0].y + q[1].y + q[2].y + q[3].y) / 4;
+      const fitted = [];
+      for (let k = 0; k < 4; k++) {
+        const p = q[k], r = q[(k + 1) % 4];
+        const len = Math.hypot(r.x - p.x, r.y - p.y);
+        const dx = (r.x - p.x) / len, dy = (r.y - p.y) / len;
+        const nx = -dy, ny = dx;
+        let sw = 0, sx = 0, sy = 0, sxx = 0, syy = 0, sxy = 0;
+        if (!best.flags[k]) {
+          const steps = Math.round(len);
+          for (let s = Math.round(len * 0.08); s < steps - len * 0.08; s++) {
+            const bx = p.x + dx * s, by = p.y + dy * s;
+            for (let d = -3; d <= 3; d++) {
+              const x = Math.round(bx + nx * d), y = Math.round(by + ny * d);
+              if (x < 2 || y < 2 || x > W - 3 || y > H - 3) continue;
+              const i = y * W + x;
+              if (!edge[i]) continue;
+              const m = mag[i];
+              if (Math.abs(gxA[i] * nx + gyA[i] * ny) / m < 0.9) continue;
+              const w = m;
+              sw += w; sx += w * x; sy += w * y; sxx += w * x * x; syy += w * y * y; sxy += w * x * y;
+            }
+          }
+        }
+        if (sw > 0 && sw > supportThr * len * 0.3) {
+          const mxf = sx / sw, myf = sy / sw;
+          const cxx = sxx / sw - mxf * mxf, cyy = syy / sw - myf * myf, cxy = sxy / sw - mxf * myf;
+          // Normale = Eigenvektor zum kleinsten Eigenwert
+          const ang = 0.5 * Math.atan2(2 * cxy, cxx - cyy); // Richtung der Linie
+          let theta = ang + Math.PI / 2;
+          fitted.push({ theta, rho: mxf * Math.cos(theta) + myf * Math.sin(theta) });
+        } else {
+          const theta = Math.atan2(ny, nx);
+          fitted.push({ theta, rho: p.x * Math.cos(theta) + p.y * Math.sin(theta) });
+        }
+      }
+      let refined = [];
+      for (let k = 0; k < 4; k++) refined.push(intersect(fitted[(k + 3) % 4], fitted[k]));
+      // Verfeinerung nur übernehmen, wenn sie plausibel nah bleibt
+      const maxShift = Math.max(W, H) * 0.03;
+      if (refined.some((p, k) => !p || Math.hypot(p.x - q[k].x, p.y - q[k].y) > maxShift)) refined = q;
+
+      return refined.map(p => ({ x: Math.min(W, Math.max(0, p.x)), y: Math.min(H, Math.max(0, p.y)) }));
+
+      // ---- Hell-Region: Otsu, größte Komponente nahe der Mitte, konvexe Hülle -> 4 Ecken ----
+      function brightRegionQuad() {
+        const hist2 = new Int32Array(256);
+        for (let i = 0; i < N; i++) hist2[Math.min(255, Math.max(0, Math.round(smLum[i])))]++;
+        let sum = 0; for (let t = 0; t < 256; t++) sum += t * hist2[t];
+        let sumB = 0, wB = 0, varMax = 0, thr = 128;
+        for (let t = 0; t < 256; t++) {
+          wB += hist2[t]; if (!wB) continue;
+          const wF = N - wB; if (!wF) break;
+          sumB += t * hist2[t];
+          const mB = sumB / wB, mF = (sum - sumB) / wF;
+          const v = wB * wF * (mB - mF) * (mB - mF);
+          if (v > varMax) { varMax = v; thr = t; }
+        }
+        const lab = new Int32Array(N).fill(-1);
+        let bestComp = null, bestVal = 0;
+        const stack = new Int32Array(N);
+        let compId = 0;
+        for (let s0 = 0; s0 < N; s0++) {
+          if (lab[s0] !== -1 || smLum[s0] < thr) continue;
+          let sp = 0; stack[sp++] = s0; lab[s0] = compId;
+          let count = 0, sxC = 0, syC = 0, touches = 0;
+          const pix = [];
+          while (sp) {
+            const i = stack[--sp];
+            const x = i % W, y = (i - x) / W;
+            count++; sxC += x; syC += y;
+            if (x === 0 || y === 0 || x === W - 1 || y === H - 1) touches++;
+            pix.push(i);
+            if (x > 0 && lab[i - 1] === -1 && smLum[i - 1] >= thr) { lab[i - 1] = compId; stack[sp++] = i - 1; }
+            if (x < W - 1 && lab[i + 1] === -1 && smLum[i + 1] >= thr) { lab[i + 1] = compId; stack[sp++] = i + 1; }
+            if (y > 0 && lab[i - W] === -1 && smLum[i - W] >= thr) { lab[i - W] = compId; stack[sp++] = i - W; }
+            if (y < H - 1 && lab[i + W] === -1 && smLum[i + W] >= thr) { lab[i + W] = compId; stack[sp++] = i + W; }
+          }
+          compId++;
+          if (count < N * 0.05) continue;
+          const dC = Math.hypot(sxC / count - W / 2, syC / count - H / 2) / Math.hypot(W / 2, H / 2);
+          const val = count * (1 - 0.6 * dC) * (touches > (W + H) ? 0.5 : 1);
+          if (val > bestVal) { bestVal = val; bestComp = pix; }
+        }
+        if (!bestComp) return null;
+        // Randpunkte je Zeile (links/rechts) -> konvexe Hülle (Monotone Chain)
+        const minX = new Int32Array(H).fill(W), maxX = new Int32Array(H).fill(-1);
+        for (const i of bestComp) { const x = i % W, y = (i - x) / W; if (x < minX[y]) minX[y] = x; if (x > maxX[y]) maxX[y] = x; }
+        const pts = [];
+        for (let y = 0; y < H; y++) if (maxX[y] >= 0) { pts.push({ x: minX[y], y }); pts.push({ x: maxX[y], y }); }
+        pts.sort((a, b) => a.x - b.x || a.y - b.y);
+        const cross = (o, a, b) => (a.x - o.x) * (b.y - o.y) - (a.y - o.y) * (b.x - o.x);
+        const lower = [], upper = [];
+        for (const p of pts) { while (lower.length >= 2 && cross(lower[lower.length - 2], lower[lower.length - 1], p) <= 0) lower.pop(); lower.push(p); }
+        for (let k = pts.length - 1; k >= 0; k--) { const p = pts[k]; while (upper.length >= 2 && cross(upper[upper.length - 2], upper[upper.length - 1], p) <= 0) upper.pop(); upper.push(p); }
+        let hull = lower.slice(0, -1).concat(upper.slice(0, -1));
+        if (hull.length < 4) return null;
+        // Hülle ausdünnen
+        while (hull.length > 48) hull = hull.filter((_, k) => k % 2 === 0);
+        // Größtes einbeschriebenes Viereck
+        const n = hull.length;
+        const tri = (a, b, c) => Math.abs(cross(a, b, c)) / 2;
+        let bestA = 0, bq = null;
+        for (let i = 0; i < n; i++) for (let k = i + 2; k < n; k++) {
+          let a1 = 0, jb = -1, a2 = 0, lb = -1;
+          for (let j = i + 1; j < k; j++) { const t = tri(hull[i], hull[j], hull[k]); if (t > a1) { a1 = t; jb = j; } }
+          for (let l = k + 1; l < n + i; l++) { const t = tri(hull[i], hull[k], hull[l % n]); if (t > a2) { a2 = t; lb = l % n; } }
+          if (jb >= 0 && lb >= 0 && a1 + a2 > bestA) { bestA = a1 + a2; bq = [hull[i], hull[jb], hull[k], hull[lb]]; }
+        }
+        return bq ? orderCorners(bq) : null;
+      }
+    }
+
+    // Physisches Seitenverhältnis Breite/Höhe eines im Bild perspektivisch
+    // verzerrten Rechtecks (Zhang & He, "Whiteboard scanning", 2007).
+    // q = [TL, TR, BR, BL], (u0, v0) = Hauptpunkt (Bildmitte).
+    function estimatePhysicalAspect(q, u0, v0) {
+      const m1 = [q[0].x - u0, q[0].y - v0, 1]; // TL
+      const m2 = [q[1].x - u0, q[1].y - v0, 1]; // TR
+      const m3 = [q[3].x - u0, q[3].y - v0, 1]; // BL
+      const m4 = [q[2].x - u0, q[2].y - v0, 1]; // BR
+      const cr = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+      const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+      const d2 = dot(cr(m2, m4), m3), d3 = dot(cr(m3, m4), m2);
+      if (Math.abs(d2) < 1e-9 || Math.abs(d3) < 1e-9) return null;
+      const k2 = dot(cr(m1, m4), m3) / d2;
+      const k3 = dot(cr(m1, m4), m2) / d3;
+      const n2 = [k2 * m2[0] - m1[0], k2 * m2[1] - m1[1], k2 - 1];
+      const n3 = [k3 * m3[0] - m1[0], k3 * m3[1] - m1[1], k3 - 1];
+      const imgDiag = Math.hypot(u0 * 2, v0 * 2);
+      // Brennweite aus den zwei Fluchtpunkten schätzen; ist ein Seitenpaar (fast) parallel,
+      // ist sie unbestimmbar -> typische Handy-/Kamera-Brennweite annehmen
+      let f2 = Math.pow(imgDiag * 0.75, 2);
+      // (k - 1 = relativer Tiefenunterschied der Ecken; zu klein = Schätzung instabil)
+      if (Math.abs(n2[2]) > 0.1 && Math.abs(n3[2]) > 0.1) {
+        const f2est = -(n2[0] * n3[0] + n2[1] * n3[1]) / (n2[2] * n3[2]);
+        if (f2est > 0 && Math.sqrt(f2est) > imgDiag * 0.45 && Math.sqrt(f2est) < imgDiag * 1.6) f2 = f2est;
+      }
+      const ratio2 = (n2[0] * n2[0] + n2[1] * n2[1] + f2 * n2[2] * n2[2]) /
+                     (n3[0] * n3[0] + n3[1] * n3[1] + f2 * n3[2] * n3[2]);
+      return ratio2 > 0 ? Math.sqrt(ratio2) : null;
+    }
+
     function runAutoCornerDetection() {
       const img = scanState.photoImage;
       const srcW = img.width || img.videoWidth;
       const srcH = img.height || img.videoHeight;
 
-      // Downscale to max ~360px for high speed
-      const cvMax = 360;
+      // Auf max. ~480 px verkleinern: genau genug für Ecken, schnell genug fürs Handy
+      const cvMax = 480;
       const cvScale = Math.min(cvMax / srcW, cvMax / srcH, 1.0);
       const cvW = Math.round(srcW * cvScale);
       const cvH = Math.round(srcH * cvScale);
@@ -2621,130 +3143,18 @@
       const cvCanvas = document.createElement('canvas');
       cvCanvas.width = cvW;
       cvCanvas.height = cvH;
-      const ctx = cvCanvas.getContext('2d');
+      const ctx = cvCanvas.getContext('2d', { willReadFrequently: true });
       ctx.drawImage(img, 0, 0, cvW, cvH);
       const imgData = ctx.getImageData(0, 0, cvW, cvH).data;
 
-      // 1. Grayscale Luminance + Text-Suppressing Morphological Closing
-      const gray = new Float32Array(cvW * cvH);
-      for (let i = 0; i < cvW * cvH; i++) {
-        const r = imgData[i * 4];
-        const g = imgData[i * 4 + 1];
-        const b = imgData[i * 4 + 2];
-        gray[i] = 0.299 * r + 0.587 * g + 0.114 * b;
-      }
-
-      // Fast Separable 5x5 Morphological Closing (Max followed by Min)
-      const closed = new Float32Array(cvW * cvH);
-      const tempMax = new Float32Array(cvW * cvH);
-
-      // Max filter (Dilation)
-      const kRadius = 2;
-      for (let y = 0; y < cvH; y++) {
-        for (let x = 0; x < cvW; x++) {
-          let maxVal = 0;
-          for (let dy = -kRadius; dy <= kRadius; dy++) {
-            for (let dx = -kRadius; dx <= kRadius; dx++) {
-              const nx = Math.min(cvW - 1, Math.max(0, x + dx));
-              const ny = Math.min(cvH - 1, Math.max(0, y + dy));
-              const v = gray[ny * cvW + nx];
-              if (v > maxVal) maxVal = v;
-            }
-          }
-          tempMax[y * cvW + x] = maxVal;
-        }
-      }
-
-      // Min filter (Erosion)
-      for (let y = 0; y < cvH; y++) {
-        for (let x = 0; x < cvW; x++) {
-          let minVal = 255;
-          for (let dy = -kRadius; dy <= kRadius; dy++) {
-            for (let dx = -kRadius; dx <= kRadius; dx++) {
-              const nx = Math.min(cvW - 1, Math.max(0, x + dx));
-              const ny = Math.min(cvH - 1, Math.max(0, y + dy));
-              const v = tempMax[ny * cvW + nx];
-              if (v < minVal) minVal = v;
-            }
-          }
-          closed[y * cvW + x] = minVal;
-        }
-      }
-
-      // 2. Sobel Edge Gradient Magnitude
-      const mag = new Float32Array(cvW * cvH);
-      for (let y = 1; y < cvH - 1; y++) {
-        for (let x = 1; x < cvW - 1; x++) {
-          const gx = -closed[(y-1)*cvW + (x-1)] + closed[(y-1)*cvW + (x+1)]
-                     -2*closed[y*cvW + (x-1)] + 2*closed[y*cvW + (x+1)]
-                     -closed[(y+1)*cvW + (x-1)] + closed[(y+1)*cvW + (x+1)];
-
-          const gy = -closed[(y-1)*cvW + (x-1)] - 2*closed[(y-1)*cvW + x] - closed[(y-1)*cvW + (x+1)]
-                     +closed[(y+1)*cvW + (x-1)] + 2*closed[(y+1)*cvW + x] + closed[(y+1)*cvW + (x+1)];
-
-          mag[y * cvW + x] = Math.sqrt(gx * gx + gy * gy);
-        }
-      }
-
-      // 3. Multi-Threshold Region & Contour Corner Detection Strategy
-      // Otsu Threshold on Closed Grayscale
-      let histogram = new Int32Array(256);
-      for (let i = 0; i < cvW * cvH; i++) histogram[Math.floor(closed[i])]++;
-
-      let total = cvW * cvH;
-      let sum = 0;
-      for (let t = 0; t < 256; t++) sum += t * histogram[t];
-      let sumB = 0, wB = 0, wF = 0, varMax = 0, threshold = 128;
-
-      for (let t = 0; t < 256; t++) {
-        wB += histogram[t];
-        if (wB === 0) continue;
-        wF = total - wB;
-        if (wF === 0) break;
-        sumB += t * histogram[t];
-        let mB = sumB / wB;
-        let mF = (sum - sumB) / wF;
-        let varBetween = wB * wF * (mB - mF) * (mB - mF);
-        if (varBetween > varMax) {
-          varMax = varBetween;
-          threshold = t;
-        }
-      }
-
-      // Binarize
-      const binary = new Uint8Array(cvW * cvH);
-      for (let i = 0; i < cvW * cvH; i++) {
-        binary[i] = closed[i] >= threshold ? 1 : 0;
-      }
-
-      // Find extreme corner points of bright foreground paper area
       let bestCorners = null;
-      let maxScore = -1;
-
-      // Test 4 projection extremes (x+y, x-y, -x+y, -x-y)
-      let minSum = 1e9, maxSum = -1e9, minDiff = 1e9, maxDiff = -1e9;
-      let ptTL = {x:0, y:0}, ptBR = {x:0, y:0}, ptTR = {x:0, y:0}, ptBL = {x:0, y:0};
-
-      for (let y = 0; y < cvH; y++) {
-        for (let x = 0; x < cvW; x++) {
-          if (binary[y * cvW + x] === 1) {
-            let s = x + y;
-            let d = x - y;
-            if (s < minSum) { minSum = s; ptTL = {x, y}; }
-            if (s > maxSum) { maxSum = s; ptBR = {x, y}; }
-            if (d > maxDiff) { maxDiff = d; ptTR = {x, y}; }
-            if (d < minDiff) { minDiff = d; ptBL = {x, y}; }
-          }
-        }
+      try {
+        bestCorners = detectDocumentQuad(imgData, cvW, cvH);
+      } catch (err) {
+        console.warn('Eckenerkennung fehlgeschlagen:', err);
       }
 
-      // Check validity of candidate quad
-      const area = polygonArea([ptTL, ptTR, ptBR, ptBL]);
-      if (area > (cvW * cvH * 0.10) && area < (cvW * cvH * 0.96)) {
-        bestCorners = [ptTL, ptTR, ptBR, ptBL];
-      }
-
-      // Fallback 10% clean inset rectangle if detection confidence is low
+      // Rückfall: sauberer Standardrahmen, wenn nichts Überzeugendes gefunden wurde
       if (!bestCorners) {
         const insetX = cvW * 0.12;
         const insetY = cvH * 0.12;
@@ -2759,10 +3169,10 @@
         showToast("Auto-Ecken erkannt!");
       }
 
-      // Scale coordinates back to original photo resolution
+      // Zurück auf die Auflösung des Originalfotos skalieren
       scanState.corners = bestCorners.map(p => ({
-        x: Math.round(p.x / cvScale),
-        y: Math.round(p.y / cvScale)
+        x: Math.round(Math.min(cvW, Math.max(0, p.x)) / cvScale),
+        y: Math.round(Math.min(cvH, Math.max(0, p.y)) / cvScale)
       }));
     }
 
@@ -2949,15 +3359,31 @@
         outW = Math.round(1600 * Math.SQRT2);
         outH = 1600;
       } else {
-        // 3D Zhang & He Physical Aspect Ratio Estimation
+        // Physisches Seitenverhältnis aus der Perspektive (Zhang & He)
         const wTop = Math.hypot(c1.x - c0.x, c1.y - c0.y);
         const wBot = Math.hypot(c2.x - c3.x, c2.y - c3.y);
         const hLeft = Math.hypot(c3.x - c0.x, c3.y - c0.y);
         const hRight = Math.hypot(c2.x - c1.x, c2.y - c1.y);
 
-        const avgW = (wTop + wBot) / 2;
-        const avgH = (hLeft + hRight) / 2;
-        let physRatio = avgW / avgH;
+        // Mittelwert der Seitenlängen als Basis; die Perspektiv-Schätzung nur übernehmen,
+        // wenn sie plausibel nahe liegt (z. B. bei zugeschnittenen Fotos ist sie unzuverlässig)
+        const naiveRatio = ((wTop + wBot) / 2) / ((hLeft + hRight) / 2);
+        let physRatio = estimatePhysicalAspect([c0, c1, c2, c3], srcW / 2, srcH / 2);
+        if (!physRatio || !isFinite(physRatio) || Math.abs(physRatio / naiveRatio - 1) > 0.15) physRatio = naiveRatio;
+
+        // Auf bekannte Papierformate einrasten, wenn es nahe dran ist
+        const r = physRatio >= 1 ? physRatio : 1 / physRatio;
+        const formats = [
+          { ratio: Math.SQRT2, name: 'DIN A (A4, A5, …)' },
+          { ratio: 11 / 8.5, name: 'US Letter' }
+        ];
+        for (const fmt of formats) {
+          if (Math.abs(r - fmt.ratio) / fmt.ratio < 0.05) {
+            physRatio = physRatio >= 1 ? fmt.ratio : 1 / fmt.ratio;
+            showToast(`Format erkannt: ${fmt.name}`);
+            break;
+          }
+        }
 
         const maxSide = Math.min(2200, Math.max(wTop, wBot, hLeft, hRight));
         if (physRatio >= 1.0) {
